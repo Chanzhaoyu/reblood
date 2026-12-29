@@ -1,6 +1,6 @@
 # Linux 兼容性验证（Docker）
 
-2026-12-29 在 Apple silicon Mac 上使用本机 Docker Desktop 验证 Linux arm64、x86_64。两个架构均通过最终脚本的完整检查、端到端测试、原生发布包安装演练和连续 100 次 HTTP 重启。只使用临时容器与源码副本，未修改真实项目、未对外发布。
+2026-12-29 在 Apple silicon Mac 上使用本机 Docker Desktop 验证 Linux arm64、x86_64。两个架构均通过最终脚本的完整检查、端到端测试、真实 inotify 队列溢出恢复、不可恢复监听读取错误注入、原生发布包安装演练和连续 100 次 HTTP 重启。只使用临时容器与源码副本，未修改真实项目、未对外发布。
 
 ## 环境
 
@@ -33,7 +33,7 @@ for arch in arm64 amd64; do
 done
 ```
 
-[setup-blood.sh](../scripts/setup-blood.sh) 按容器架构选择官方归档并核对固定 SHA-256，将隔离目录追加到临时 GITHUB_PATH，不修改宿主默认工具链。[check.sh](../scripts/check.sh) 在主机构建和端到端阶段共用。可根据需要将最后一次压力命令放到后台记录输出。
+[setup-blood.sh](../scripts/setup-blood.sh) 按容器架构选择官方归档并核对固定 SHA-256，将隔离目录追加到临时 GITHUB_PATH，不修改宿主默认工具链。[check.sh](../scripts/check.sh) 在主机构建和端到端阶段共用，在 Linux 上还会调用 `prototypes/faults.sh`。可根据需要将最后一次压力命令放到后台记录输出。
 
 ## 发现与修复
 
@@ -53,12 +53,13 @@ done
 - 文件创建、修改、原子替换、改名、删除、新建或移入目录，嵌套忽略规则与否定，锁文件回写，`.env`，清单损坏恢复及改入口。
 - `--test` 失败后修改测试自动重测且不启动应用。实际构建屏障期间保存只追加一批，过期产物不启动。失败可执行文件提示后修复可恢复。
 - 多实例端口冲突不终止旧实例；组长异常退出后 worker 回收；切换中保存转最新版；切换中、测试中退出取消受管任务。
-- 官方入口矩阵，以及真实 HTTP 的 A → B、编译失败保留 B、修复到 C、忽略 INT 强制回收、构建中退出、端口复用。arm64 使用端口 36572，x86_64 使用端口 37924。
+- 官方入口矩阵，以及真实 HTTP 的 A → B、编译失败保留 B、修复到 C、忽略 INT 强制回收、构建中退出、端口复用。
+- Linux 真实内核 inotify 队列溢出后重扫并构建暂停期间保存的最新 B；受控的 inotify 读取失败返回非零、无新构建、回收服务并释放端口。详细步骤和结果见[监听故障注入](fault-injection.md)。
 
 | 日志 | 内容 |
 | --- | --- |
-| [linux-arm64-check.txt](linux-arm64-check.txt) | Linux arm64 全量输出 |
-| [linux-amd64-check.txt](linux-amd64-check.txt) | Linux x86_64 全量输出，含 Rosetta 环境 |
+| [linux-arm64-check.txt](linux-arm64-check.txt) | Linux arm64 全量输出，含真实溢出与致命监听错误注入 |
+| [linux-amd64-check.txt](linux-amd64-check.txt) | Linux x86_64 全量输出，含 Rosetta 环境与故障注入 |
 | [stress-linux-arm64.txt](stress-linux-arm64.txt) | Linux arm64 每轮 HTTP 与资源采样 |
 | [stress-linux-amd64.txt](stress-linux-amd64.txt) | Linux x86_64 每轮 HTTP 与资源采样 |
 
@@ -84,11 +85,11 @@ done
 
 每份归档的成员仅为普通文件 `reblood` 与 `LICENSE`，没有 `std-store`、Blood 工具链、其他架构程序或临时产物。两个环境都实际执行 `bash tests/install.sh /tmp/final-package`，回环服务器只提供本架构归档，覆盖全新安装、中文与空格路径升级、错误摘要、截断下载、404、错误版本或模拟不支持平台时保留旧版、逐字节核对和卸载。安装后的程序再次通过真实 HTTP A → B → 错误保留 B → C、INT 强杀、TERM 取消构建与端口复用。arm64 的 A/B/C PID 为 6635/6743/6863，x86_64 为 6722/6817/6927。完整安装输出摘要并入[发布演练](release/rehearsal.txt)。
 
-`docs/linux-arm64-check.txt` 与 `docs/linux-amd64-check.txt` 已更新为最终脚本的完整输出，包含新增的 `tests/release.sh`。该负向测试确认缺少平台、夹带额外运行时成员及安装脚本漂移都会被组合步骤拒绝。
+`docs/linux-arm64-check.txt` 与 `docs/linux-amd64-check.txt` 已更新为最终脚本的完整输出，包含 `tests/release.sh` 和 Linux 故障注入。负向测试确认缺少平台、夹带额外运行时成员及安装脚本漂移都会被组合步骤拒绝。
 
 ## 仍未验证的范围
 
 - 本轮为 Docker Desktop 中的 arm64 原生容器与 x86_64 Rosetta 转译。实体 x86_64、GitHub 托管 runner、CI 调度时限与缓存仍待验证。
 - 发布包只在 Ubuntu 24.04 和上述容器实测，动态链接系统的 `libc.so.6`，未承诺较旧发行版或 musl。
 - `dist/` 只在本机用于待审批候选，未上传到 Release 或 Homebrew。远程安装仍未验证。
-- 仍有人工内核事件队列溢出、主动脱离受管进程组的守护进程和交互式标准输入等原有范围边界。没有改动产品核心 Blood 代码。
+- macOS FSEvents 的强制丢事件注入、主动脱离受管进程组的守护进程和交互式标准输入仍是范围边界。此次故障注入没有改动产品核心 Blood 代码或发布归档摘要。

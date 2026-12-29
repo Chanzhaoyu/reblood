@@ -1,6 +1,6 @@
 # ReBlood 任务清单
 
-阶段 0 至 3 的获授权本地工作已完成，包括三种原生发布候选包、三平台全量检查、失败路径和安装演练，以及仅本地 Git 提交。尚未推送、打标签、发布 Release 或对外登记，等待用户确认。监听溢出故障注入、实体 x86_64 和 GitHub 托管 CI 仍待验证。用户已确认沿用 `reblood`，1A 初步试用通过。完成一项就更新证据，未验证平台单独保留。各阶段先交付可直接使用的结果、文件与实跑命令，再列未完成、风险和决定。中文汇报，CLI 与代码注释使用英文。
+阶段 0 至 3 的获授权本地工作已完成，包括三种原生发布候选包、三平台全量检查、失败路径和安装演练、两架构 Linux 故障注入，以及仅本地 Git 提交。尚未推送、打标签、发布 Release 或对外登记，等待用户确认。监听溢出和致命监听错误已在两架构实测，实体 x86_64 和 GitHub 托管 CI 仍待验证。用户已确认沿用 `reblood`，1A 初步试用通过。完成一项就更新证据，未验证平台单独保留。各阶段先交付可直接使用的结果、文件与实跑命令，再列未完成、风险和决定。中文汇报，CLI 与代码注释使用英文。
 
 ## 始终遵守
 
@@ -60,7 +60,7 @@
 - [x] macOS arm64 [本机验收记录](docs/1b.md) 和 [运行方法](docs/local.md)。
 - [x] Linux arm64、x86_64 分别在 Docker Desktop Ubuntu 24.04 容器执行[同一套检查、端到端测试和 100 次重启](docs/linux.md)。覆盖进程组、inotify、新目录和退出清理。x86_64 使用 Rosetta 转译，不当作实体 x86_64 证据。
 - [ ] 在实体 x86_64 与 GitHub 托管 runner 上复核 Linux 结果、调度时限和缓存。
-- [ ] 额外故障注入验证真实系统事件队列溢出、不可恢复的监听错误。
+- [x] 额外故障注入验证真实内核 inotify 队列溢出重扫恢复，以及受控的不可恢复 inotify 读取错误。arm64、x86_64 结果见[故障注入报告](docs/fault-injection.md)，并纳入 Linux 的 `scripts/check.sh`。
 
 ## 阶段 2 · 开源文档，已交付
 
@@ -77,8 +77,10 @@
 - [x] 分别在 macOS arm64、Linux arm64、Linux x86_64 构建独立的 `reblood` + `LICENSE` 归档。逐包核对成员、ELF/Mach-O 架构和动态依赖，没有通用程序、其他平台文件、Blood 运行时、工具链、缓存或临时产物。
 - [x] [归档负向测试](tests/release.sh) 覆盖缺平台、夹带运行时成员和安装脚本漂移。组合清单只列三份归档与 `install.sh`，使用相对路径。
 - [x] 使用安装后的最终候选二进制在三个环境复跑 HTTP 实验。[本地演练日志](docs/release/rehearsal.txt) 已保存。
-- [x] 最终脚本在 macOS arm64、Linux arm64、Linux x86_64 各重跑完整 `scripts/check.sh` 并退出 0；三平台分别对最终原生包执行 `tests/install.sh`，actionlint 1.7.12、ShellCheck 0.12.0 和 Ruby 语法检查通过。
+- [x] 最终脚本在 macOS arm64、Linux arm64、Linux x86_64 各重跑完整 `scripts/check.sh` 并退出 0。Linux 运行同时覆盖真实 inotify 溢出和致命读取错误注入；三平台分别对最终原生包执行 `tests/install.sh`。
+- [x] 对先前首次后台检查中的一次偶发强制回收进行复核，新构建候选连续 10 次 `prototypes/run.sh` 全部通过，20 次 `force` 全部对应故意忽略 INT 的 C 夹具，未复现正常 A/B 超时。记录见 [1B 复核](docs/1b.md#重复回收复核)。
 - [x] 将项目与三平台发布准备提交到本机 Git 的 `main`，生成包留在忽略的 `dist/`，未推送到任何远端。
+- [x] 追加 Linux 故障注入与重复回收验证，更新 CI 入口、Linux 原始日志、[故障报告](docs/fault-injection.md)和本清单，并再次仅提交到本机 `main`。产品 Blood 源码和三份归档摘要未变。
 - [x] 准备 [Release 正文](docs/release/notes.md)、[Homebrew 配方](docs/release/reblood.rb.in)、[topic、社区目录、awesome PR 和 Discord 文案](docs/release/outreach.md)及[远程安装草稿](docs/install-draft.md)。
 
 ### 发布前待确认与线上验证

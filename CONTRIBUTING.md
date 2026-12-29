@@ -52,6 +52,8 @@ blood check
 
 The scripts use Bash, curl, and standard Unix process tools. They create temporary projects and use loopback ports. Pass the absolute path to the binary. Without that argument the HTTP script runs the stage 0 prototype.
 
+On Linux, `bash prototypes/faults.sh "$PWD/reblood"` injects a real kernel inotify queue overflow and a fatal watcher read error. The first must rebuild the latest source on the same HTTP port. The second uses a test-only `LD_PRELOAD` helper built from [prototypes/fault_read.c](prototypes/fault_read.c), must exit nonzero with a diagnostic, and must stop the application. The helper is not linked into ReBlood or included in release archives. macOS FSEvents injection is not covered by this script.
+
 For changes to process handling, file watching, or resource cleanup, also run the longer check. It uses `lsof` to count file descriptors.
 
 ```sh

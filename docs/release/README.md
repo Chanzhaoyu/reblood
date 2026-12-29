@@ -47,13 +47,15 @@ Linux 构建及安装的容器步骤见 [Linux 报告](../linux.md)。测试环�
 
 | 检查 | 结果 |
 | --- | --- |
-| 最终 [CI 主脚本](../../scripts/check.sh) | 在 macOS arm64、Linux arm64、Linux x86_64 都退出 0。每个平台 frozen 检查、6 个单测、lint 零发现、release 构建、普通程序与调度/生命周期端到端、官方入口矩阵、真实 HTTP 和再次 frozen 检查通过。最终日志见 [macOS 验收](../1b.md)、[Linux arm64](../linux-arm64-check.txt)、[Linux x86_64](../linux-amd64-check.txt)及[本轮摘要](rehearsal.txt)。 |
+| 最终 [CI 主脚本](../../scripts/check.sh) | 在 macOS arm64、Linux arm64、Linux x86_64 都退出 0。每个平台 frozen 检查、6 个单测、lint 零发现、release 构建、普通程序与调度/生命周期端到端、官方入口矩阵、真实 HTTP、Linux 故障注入和再次 frozen 检查通过。故障注入用真实内核队列溢出验证重扫恢复，并用测试专用读取拦截验证致命监听错误回收。最终日志见 [macOS 验收](../1b.md)、[Linux arm64](../linux-arm64-check.txt)、[Linux x86_64](../linux-amd64-check.txt)及[本轮摘要](rehearsal.txt)。 |
 | [工具链安装](../../scripts/setup-blood.sh) | 三个环境都在独立临时目录下载并校验固定官方归档，Linux 使用 `sha256sum`、macOS 使用 `shasum`。未修改系统默认版本。 |
 | [归档构建](../../scripts/package.sh) | 分别在 macOS arm64、Linux arm64、Linux x86_64 实际生成上表归档并退出 0。三者成员列表都恰为 `reblood`、`LICENSE`。 |
 | [组合验证](../../scripts/assemble-release.sh) | 三份归档和安装脚本合并后逐项通过 SHA-256，生成含四个条目的相对路径清单。负向测试拒绝缺平台、夹带额外运行时文件、安装脚本漂移。 |
 | [安装演练](../../tests/install.sh) | 在三个原生环境对最终目录分别执行。全新安装、默认 HOME 路径、中文和空格路径升级、字节一致、旧版保留、最终卸载全通过。旧版是临时源码构建的 0.0.0 夹具，从未作为发行版。 |
 | 失败时保留旧版 | 三个环境均核对 HTTP 404、响应截断、错误固定摘要、损坏归档、重复/畸形/缺少摘要、正确摘要但版本错误的程序、模拟 Darwin riscv64 与 Linux riscv64。每次检查旧版字节、可执行权限和无残留暂存。 |
 | 安装后运行 | 三个最终包均通过。下表为安装后二进制在真实回环 HTTP 中的版本与进程身份；每次语法错误期间 B 的 PID 和响应不变，INT 强杀及退出清理后端口可复用。 |
+| 监听故障注入 | Linux arm64、x86_64 的内核队列上限均为 16384。暂停监督进程并写入 17408 个文件后，两架构恢复磁盘最新 B、替换旧 PID、回收并释放端口。受控 inotify 读取失败两架构都以退出码 1 明确报错，没有新构建或新进程，服务组和临时目录均清理。详见[故障注入报告](../fault-injection.md)。 |
+| 重复回收复核 | 新构建候选连续 10 次 `prototypes/run.sh` 全通过，20 次强制回收全部对应故意忽略 INT 的 C 夹具，没有复现正常 A/B 超时。见[1B 复核](../1b.md#重复回收复核)。 |
 | 静态检查 | 最终脚本通过 actionlint、ShellCheck、`bash -n` 和 Ruby 语法检查；工具版本和输出摘要见[脱敏记录](rehearsal.txt)。GitHub 托管 runner 没有在线执行。 |
 
 | 安装演练环境 | A | B 与错误期间保留值 | 修复后 C | 退出验证 |

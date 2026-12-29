@@ -1,0 +1,17 @@
+Linux arm64 native / Ubuntu 24.04 / Blood 0.0.26 #be87d287
+Tue Dec 29 09:31:39 UTC 2026
+aarch64
+overflow setup HTTP A 8087 port 35232
+PASS: real inotify overflow recovered latest HTTP B 8202 (was A 8087, queue limit 16384, files 17408)
+fatal setup HTTP A 8319 port 52579
+reblood: inotify read: Bad file descriptor
+PASS: unrecoverable inotify read error exited 1, made no rebuild, stopped HTTP A 8319 and freed port 52579
+
+Linux x86_64 via Docker Desktop Rosetta / Ubuntu 24.04 / Blood 0.0.26 #9278c48e
+Tue Dec 29 09:31:42 UTC 2026
+x86_64
+overflow setup HTTP A 7414 port 31319
+PASS: real inotify overflow recovered latest HTTP B 7508 (was A 7414, queue limit 16384, files 17408)
+fatal setup HTTP A 7658 port 53008
+reblood: inotify read: Bad file descriptor
+PASS: unrecoverable inotify read error exited 1, made no rebuild, stopped HTTP A 7658 and freed port 53008

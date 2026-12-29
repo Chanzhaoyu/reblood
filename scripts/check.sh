@@ -17,4 +17,5 @@ bash tests/lifecycle.sh "$tmp/reblood"
 bash tests/release.sh
 bash prototypes/entries.sh
 bash prototypes/run.sh "$tmp/reblood"
+if [[ $(uname -s) == Linux ]]; then bash prototypes/faults.sh "$tmp/reblood"; fi
 blood --frozen check

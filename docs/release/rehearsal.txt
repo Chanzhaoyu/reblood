@@ -207,3 +207,37 @@ ruby syntax check: docs/release/reblood.rb.in Syntax OK
 
 NOT VERIFIED HERE
 Hosted GitHub runners, tag-triggered artifacts, GitHub or Homebrew downloads, Developer ID signing/notarization, physical x86_64 performance, old Linux distributions, musl, and production service supervision.
+
+
+ADDITIONAL LOCAL CHECKS | 2026-12-29
+Product Blood sources and the three release archive digests above did not change.
+
+Unified scripts/check.sh was rerun with the added Linux fault stage:
+- macOS 27.2.1 arm64: exit 0; six unit tests passed, lint 0 findings, all ordinary E2E passed; Linux-only fault stage skipped.
+- Linux arm64 in Ubuntu 24.04 native container: exit 0; full check passed, including real kernel queue overflow and injected fatal watcher read.
+- Linux x86_64 in Ubuntu 24.04 via Docker Desktop Rosetta: exit 0; same full check and both fault scenarios passed.
+
+RELIABILITY REHEARSAL | macOS arm64 | exit 0
+A fresh release build ran prototypes/run.sh 10 consecutive times.
+10/10 runs completed A -> B -> compile error retains B -> C, forced cleanup, exit during build and final exit.
+20 force records matched the deliberately INT-ignoring C fixture (two per run). No normal A or B was forced. The earlier isolated tool-interrupted event was not reproduced.
+
+FINAL FAULT SCRIPT | raw output in docs/fault-injection.txt and at the end of docs/linux-*-check.txt
+Linux arm64:
+overflow setup HTTP A 8087 port 35232
+PASS: real inotify overflow recovered latest HTTP B 8202 (was A 8087, queue limit 16384, files 17408)
+fatal setup HTTP A 8319 port 52579
+reblood: inotify read: Bad file descriptor
+PASS: unrecoverable inotify read error exited 1, made no rebuild, stopped HTTP A 8319 and freed port 52579
+Linux x86_64 via Rosetta:
+overflow setup HTTP A 7414 port 31319
+PASS: real inotify overflow recovered latest HTTP B 7508 (was A 7414, queue limit 16384, files 17408)
+fatal setup HTTP A 7658 port 53008
+reblood: inotify read: Bad file descriptor
+PASS: unrecoverable inotify read error exited 1, made no rebuild, stopped HTTP A 7658 and freed port 53008
+
+FINAL STATIC CHECKS
+actionlint 1.7.12: ci.yml and release.yml passed
+shellcheck 0.12.0: install.sh as POSIX sh and package, assemble, setup, check, install test, release test and faults scripts as Bash passed
+clang -Wall -Wextra -Werror syntax check: prototypes/fault_read.c passed
+ruby -c: docs/release/reblood.rb.in Syntax OK
