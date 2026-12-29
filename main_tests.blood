@@ -1,0 +1,85 @@
+namespace reblood
+
+test "default build is immediate and the last save resets the deadline" {
+    let s = Schedule {}
+    assert ready(s, 0)
+    s.pending = false
+    assert !ready(s, 100)
+    update(mut s, 100)
+    update(mut s, 200)
+    assert !ready(s, 200000100)
+    assert ready(s, 200000200)
+}
+
+test "application arguments preserve empty strings and spaces" {
+    let .Some(o) = parse(["--entry", "a.main", "--", "", "--port", "a b"]) else { assert false; return }
+    assert o.entry == "a.main"
+    assert o.args.len() == 3
+    assert o.args[0] == ""
+    assert o.args[1] == "--port"
+    assert o.args[2] == "a b"
+    assert parse([]).is_some()
+    assert parse(["--entry"]).is_none()
+}
+
+test "source and root env changes are relevant" {
+    assert candidate("sub/a.blood", false)
+    assert candidate("package.blood", false)
+    assert candidate(".env", false)
+    assert !candidate("sub/.env", false)
+    assert !candidate("a_tests.blood", false)
+    assert !candidate("tests.blood", false)
+    assert !candidate("a_spec.blood", false)
+}
+
+test "duration units and invalid combinations" {
+    assert duration("0ms") == .Some(0)
+    assert duration("300ms") == .Some(300000000)
+    assert duration("2s") == .Some(2000000000)
+    let bad: Vec<str> = ["", "s", "ms", "23", "1.5s", "-1ms", " 3s", "18446744074s", "🩸ms"]
+    for value in bad { assert duration(value).is_none() }
+    assert parse(["--test", "--entry", "a.main"]).is_none()
+    assert parse(["--test", "--", "a"]).is_none()
+    assert parse(["--ignore"]).is_none()
+    assert parse(["--unknown"]).is_none()
+    let .Some(o) = parse(["--ignore", "a", "--test", "--delay", "0ms", "--ignore", "b"]) else { assert false; return }
+    assert o.ignores.len() == 2
+    assert o.delay == 0
+    assert command(o, "unused")[1] == "test"
+}
+
+test "pending changes wait through a switch and zero delay remains serial" {
+    let state = Schedule { pending: false, switching: true, delay: 0 }
+    update(mut state, 20)
+    assert !ready(state, 20)
+    state.switching = false
+    assert ready(state, 20)
+    state.pending = false
+    assert !ready(state, 21)
+}
+
+test "root exceptions, nested negation and anchored custom patterns" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("rules")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        std.sys.Fs.make_dir_all("$root/sub")?
+        std.sys.write_text("$root/.gitignore", ".env\npackage.*\nsub/*.blood\nblocked/\n!blocked/x.blood\n")?
+        std.sys.write_text("$root/sub/.gitignore", "!keep.blood\n")?
+        let user = exclusions(["generated/**", "package.lock", "sub/skip*"])
+        assert included(".env", root, user, false)
+        assert included("package.blood", root, user, false)
+        assert !included("package.lock", root, user, false)
+        assert !included("sub/no.blood", root, user, false)
+        assert included("sub/keep.blood", root, user, false)
+        assert !included("blocked/x.blood", root, user, false)
+        assert !included("generated/a/b.blood", root, user, true)
+        assert included("sub/generated/b.blood", root, user, true)
+        assert !included(".blood/pkgs/x.blood", root, user, true)
+        assert !included("sub/.git/x.blood", root, user, true)
+        assert included("example_tests.blood", root, user, true)
+        std.sys.write_text("$root/sub/.gitignore", "!*.blood\n")?
+        assert included("sub/no.blood", root, user, false)
+        assert !included("sub/skip.blood", root, user, false)
+    }
+}

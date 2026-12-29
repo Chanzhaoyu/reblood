@@ -1,0 +1,83 @@
+namespace reblood
+
+// ProcSys.kill discards errno. Only ESRCH confirms that no group remains.
+priv extern service Groups {
+    fn signal(pid: i32, sig: i32) -> i32 fails { std.os.Errno } = "kill"
+}
+
+priv fn launch(argv: Vec<str>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    std.sys.spawn_io(std.sys.argv_command(argv), std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true
+    })?
+}
+
+priv fn describe(status: std.sys.Exit) -> str {
+    match status {
+        .Code(code) => "code $code",
+        .Signal(number) => "signal $number",
+        .Unknown => "unknown status",
+    }
+}
+
+priv fn gone(pid: i32) -> bool needs { Groups, std.sys.Clock, std.sys.Stdio } {
+    if pid > 1 {
+        let deadline = std.sys.Clock.now() + 5000000000
+        while std.sys.Clock.now() < deadline {
+            if (try Groups.signal(-pid, 0)) is .Err(e) {
+                if e.code == std.os.ESRCH { return true }
+            }
+            std.sys.Clock.sleep(std.time.millis(10))
+        }
+    }
+    log("Cannot confirm exit of group $pid. Stopping.")
+    false
+}
+
+priv fn stop(move slot: Option<std.sys.IoChild>, action: str) -> bool needs { Groups, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
+    let .Some(child) = slot else { return true }
+    let pid = child.pid().to_i32()
+    if action == "interrupt" {
+        if pid > 1 && (child.try_wait() ?? .Some(.Unknown)).is_none() {
+            let _ = Groups.signal(-pid, 2) ?? -1
+            if (child.wait_within(2000000000) ?? .None).is_none() {
+                log("force $pid")
+            }
+        }
+    } else {
+        if action == "force" { log("force $pid") }
+        else {
+            log("cancel $action")
+            // Let Blood propagate termination to native test runners in sibling groups.
+            if pid > 1 && (child.try_wait() ?? .Some(.Unknown)).is_none() {
+                let _ = Groups.signal(-pid, 15) ?? -1
+                let _ = child.wait_within(2000000000) ?? .None
+            }
+        }
+    }
+    child.abort()
+    gone(pid)
+}
+
+priv fn poll(mut slot: Option<std.sys.IoChild>) -> Option<std.sys.Exit> needs { Groups, std.sys.Process, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let .Some(child) = std.mem.replace(mut slot, .None) else { return .None }
+    let pid = child.pid().to_i32()
+    let result = try child.try_wait()
+    if result is .Ok(.None) {
+        store_child(mut slot, move child)
+        return .None
+    }
+    child.abort()
+    if !gone(pid) { fail std.sys.io(.Invalid, "process group $pid") }
+    result?
+}
+
+priv fn store_child(mut slot: Option<std.sys.IoChild>, move child: std.sys.IoChild) needs { std.sys.Process } {
+    if std.mem.replace(mut slot, .Some(child)) is .Some(old) { old.abort() }
+}
+
+priv fn interrupt(mut slot: Option<std.sys.IoChild>) needs { Groups, std.sys.Process } {
+    let .Some(child) = std.mem.replace(mut slot, .None) else { return }
+    let pid = child.pid().to_i32()
+    if pid > 1 { let _ = Groups.signal(-pid, 2) ?? -1 }
+    store_child(mut slot, move child)
+}

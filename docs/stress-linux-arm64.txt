@@ -1,0 +1,113 @@
+HTTP A 3280 worker 3281 port 33433
+sample 0 rss_kib=2412 files=1 fds=7
+HTTP v1 3399 worker 3400 port 33433
+HTTP v2 3507 worker 3508 port 33433
+HTTP v3 3615 worker 3616 port 33433
+HTTP v4 3723 worker 3724 port 33433
+HTTP v5 3831 worker 3832 port 33433
+HTTP v6 3945 worker 3946 port 33433
+HTTP v7 4089 worker 4090 port 33433
+HTTP v8 4197 worker 4198 port 33433
+HTTP v9 4304 worker 4305 port 33433
+HTTP v10 4412 worker 4413 port 33433
+sample 10 rss_kib=2460 files=1 fds=7
+HTTP v11 4532 worker 4533 port 33433
+HTTP v12 4634 worker 4635 port 33433
+HTTP v13 4738 worker 4740 port 33433
+HTTP v14 4838 worker 4839 port 33433
+HTTP v15 4976 worker 4977 port 33433
+HTTP v16 5078 worker 5079 port 33433
+HTTP v17 5186 worker 5187 port 33433
+HTTP v18 5294 worker 5295 port 33433
+HTTP v19 5396 worker 5397 port 33433
+HTTP v20 5504 worker 5505 port 33433
+sample 20 rss_kib=2460 files=1 fds=7
+HTTP v21 5623 worker 5624 port 33433
+HTTP v22 5731 worker 5732 port 33433
+HTTP v23 5836 worker 5839 port 33433
+HTTP v24 5947 worker 5948 port 33433
+HTTP v25 6054 worker 6055 port 33433
+HTTP v26 6163 worker 6164 port 33433
+HTTP v27 6265 worker 6266 port 33433
+HTTP v28 6373 worker 6374 port 33433
+HTTP v29 6481 worker 6482 port 33433
+HTTP v30 6589 worker 6590 port 33433
+sample 30 rss_kib=2460 files=1 fds=7
+HTTP v31 6738 worker 6739 port 33433
+HTTP v32 6846 worker 6847 port 33433
+HTTP v33 6963 worker 6964 port 33433
+HTTP v34 7059 worker 7060 port 33433
+HTTP v35 7161 worker 7162 port 33433
+HTTP v36 7269 worker 7270 port 33433
+HTTP v37 7374 worker 7377 port 33433
+HTTP v38 7485 worker 7486 port 33433
+HTTP v39 7593 worker 7594 port 33433
+HTTP v40 7701 worker 7702 port 33433
+sample 40 rss_kib=2460 files=1 fds=7
+HTTP v41 7819 worker 7821 port 33433
+HTTP v42 7925 worker 7928 port 33433
+HTTP v43 8035 worker 8036 port 33433
+HTTP v44 8143 worker 8144 port 33433
+HTTP v45 8252 worker 8253 port 33433
+HTTP v46 8360 worker 8361 port 33433
+HTTP v47 8522 worker 8523 port 33433
+HTTP v48 8636 worker 8637 port 33433
+HTTP v49 8744 worker 8745 port 33433
+HTTP v50 8852 worker 8853 port 33433
+sample 50 rss_kib=2460 files=1 fds=7
+HTTP v51 8971 worker 8972 port 33433
+HTTP v52 9079 worker 9080 port 33433
+HTTP v53 9187 worker 9188 port 33433
+HTTP v54 9295 worker 9296 port 33433
+HTTP v55 9415 worker 9416 port 33433
+HTTP v56 9522 worker 9523 port 33433
+HTTP v57 9631 worker 9632 port 33433
+HTTP v58 9739 worker 9740 port 33433
+HTTP v59 9847 worker 9848 port 33433
+HTTP v60 9954 worker 9955 port 33433
+sample 60 rss_kib=2460 files=1 fds=7
+HTTP v61 10077 worker 10080 port 33433
+HTTP v62 10188 worker 10189 port 33433
+HTTP v63 10296 worker 10297 port 33433
+HTTP v64 10398 worker 10400 port 33433
+HTTP v65 10506 worker 10507 port 33433
+HTTP v66 10614 worker 10615 port 33433
+HTTP v67 10737 worker 10738 port 33433
+HTTP v68 10842 worker 10843 port 33433
+HTTP v69 10953 worker 10954 port 33433
+HTTP v70 11060 worker 11061 port 33433
+sample 70 rss_kib=2460 files=1 fds=7
+HTTP v71 11216 worker 11217 port 33433
+HTTP v72 11324 worker 11325 port 33433
+HTTP v73 11426 worker 11427 port 33433
+HTTP v74 11534 worker 11535 port 33433
+HTTP v75 11642 worker 11643 port 33433
+HTTP v76 11750 worker 11751 port 33433
+HTTP v77 11857 worker 11858 port 33433
+HTTP v78 11966 worker 11967 port 33433
+HTTP v79 12074 worker 12075 port 33433
+HTTP v80 12182 worker 12183 port 33433
+sample 80 rss_kib=2460 files=1 fds=7
+HTTP v81 12300 worker 12301 port 33433
+HTTP v82 12406 worker 12409 port 33433
+HTTP v83 12514 worker 12516 port 33433
+HTTP v84 12618 worker 12619 port 33433
+HTTP v85 12727 worker 12728 port 33433
+HTTP v86 12835 worker 12836 port 33433
+HTTP v87 12950 worker 12953 port 33433
+HTTP v88 13057 worker 13058 port 33433
+HTTP v89 13165 worker 13166 port 33433
+HTTP v90 13273 worker 13274 port 33433
+sample 90 rss_kib=2460 files=1 fds=7
+HTTP v91 13392 worker 13393 port 33433
+HTTP v92 13500 worker 13501 port 33433
+HTTP v93 13608 worker 13609 port 33433
+HTTP v94 13710 worker 13711 port 33433
+HTTP v95 13854 worker 13855 port 33433
+HTTP v96 13962 worker 13963 port 33433
+HTTP v97 14073 worker 14076 port 33433
+HTTP v98 14192 worker 14193 port 33433
+HTTP v99 14301 worker 14302 port 33433
+HTTP v100 14409 worker 14410 port 33433
+sample 100 rss_kib=2460 files=1 fds=7
+Clean exit INT

@@ -1,0 +1,84 @@
+namespace reblood
+
+priv const USAGE: str = "Usage: reblood [--entry package.main] [--delay 200ms] [--ignore GLOB]... [--verbose] [--no-color] [-- ARGS...]\n       reblood --test [--delay TIME] [--ignore GLOB]... [--verbose] [--no-color]"
+priv const HELP: str = "Watch the current Blood project. Press Ctrl-C to stop.\n  --entry NAME   Override the manifest entry\n  --delay TIME   Wait after the last change (integer ms or s; default 200ms)\n  --ignore GLOB  Skip a root-relative pattern, e.g. 'generated/**' (repeatable)\n  --test         Run blood test instead of building an application\n  --verbose      Show triggers and elapsed time\n  --no-color     Disable color for tool and compiler diagnostics\n  --help         Print help\n  --version      Print version"
+
+priv struct Options {
+    entry: str = "",
+    args: Vec<str> = [],
+    ignores: Vec<str> = [],
+    delay: u64 = 200000000,
+    testing: bool = false,
+    verbose: bool = false,
+    plain: bool = false,
+    help: bool = false,
+    version: bool = false,
+}
+
+priv fn duration(value: str) -> Option<u64> {
+    let ms = value.ends_with("ms")
+    if !ms && !value.ends_with("s") { return .None }
+    let scale: u64 = if ms { 1000000 } else { 1000000000 }
+    let end = value.len() - (if ms { 2 } else { 1 })
+    if end == 0 { return .None }
+    let n: u64 = 0
+    for i in 0..end {
+        let c = value.byte(i)
+        if c < 48 || c > 57 { return .None }
+        let digit = c.to_u64() - 48
+        if n > (std.u64.MAX / scale - digit) / 10 { return .None }
+        n = n * 10 + digit
+    }
+    .Some(n * scale)
+}
+
+priv fn parse(args: Vec<str>) -> Option<Options> {
+    let o = Options {}
+    let i: u64 = 0
+    while i < args.len() {
+        let key = args[i]
+        i += 1
+        if key == "--" {
+            if o.testing { return .None }
+            o.args = args.slice(i, args.len())
+            break
+        }
+        if key == "--test" { o.testing = true }
+        else if key == "--help" { o.help = true }
+        else if key == "--version" { o.version = true }
+        else if key == "--verbose" { o.verbose = true }
+        else if key == "--no-color" { o.plain = true }
+        else {
+            if i == args.len() || args[i].is_empty() || args[i].starts_with("-") { return .None }
+            let value = args[i]
+            i += 1
+            if key == "--entry" {
+                if !o.entry.is_empty() { return .None }
+                o.entry = value.clone()
+            } else if key == "--delay" {
+                let .Some(ns) = duration(value) else { return .None }
+                o.delay = ns
+            } else if key == "--ignore" {
+                if value.contains("\n") || value == "/" { return .None }
+                o.ignores.push(value.clone())
+            } else { return .None }
+        }
+    }
+    if o.testing && !o.entry.is_empty() { return .None }
+    .Some(o)
+}
+
+priv fn command(options: Options, output: str) -> Vec<str> {
+    let argv: Vec<str> = ["blood"]
+    if options.plain { argv.push("--no-color") }
+    if options.testing {
+        argv.push("test")
+    } else {
+        argv.push("build")
+        if !options.entry.is_empty() { argv.push(options.entry.clone()) }
+        argv.push("--dev")
+        argv.push("-o")
+        argv.push(output.clone())
+    }
+    argv
+}

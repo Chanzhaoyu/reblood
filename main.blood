@@ -1,0 +1,133 @@
+namespace reblood
+
+priv fn log(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(s)
+}
+
+priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.SignalWatcher, mut w: watch.Watch) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
+    let task = if options.testing { "test" } else { "build" }
+    let app: Option<std.sys.IoChild> = .None
+    defer stop(move app, "interrupt")
+    let job: Option<std.sys.IoChild> = .None
+    defer stop(move job, task)
+    let state = Schedule { delay: options.delay }
+    let user = exclusions(options.ignores)
+    let names = Set.new<str>()
+    let _ = scan(mut names, root, "", user, options.testing)
+    let lock = lock_text()
+    let current = ""
+    let output = ""
+    let generation: u64 = 0
+    let started: u64 = 0
+    if options.verbose { log("Trigger: initial $task") }
+    loop {
+        if std.sys.Signals.try_recv(signals)?.is_some() { break }
+        collect(mut w, mut state, mut lock, mut names, options, user, root, if generation == 0 { 0 } else { 25 })?
+        if std.sys.Signals.try_recv(signals)?.is_some() { break }
+        if poll(mut app)? is .Some(status) {
+            if !state.switching { log("Application exited: ${describe(status)}. Waiting for changes.") }
+            std.sys.Fs.remove(current) ?? ()
+            current = ""
+        }
+        if poll(mut job)? is .Some(status) {
+            if options.verbose { log("$task took ${(std.sys.Clock.now() - started) / 1000000}ms") }
+            if options.testing {
+                if status is .Code(0) { log("Tests passed.") }
+                else { log("Tests failed (${describe(status)}). Waiting for changes.") }
+            } else if !(status is .Code(0)) || std.sys.which(output, .BinaryOnly).is_none() {
+                log("build failed (${describe(status)}). Waiting for changes.")
+                if app.is_some() { log("Previous application is still running.") }
+                std.sys.Fs.remove(output) ?? ()
+            } else if state.pending {
+                log("Discarding outdated build.")
+                std.sys.Fs.remove(output) ?? ()
+            } else {
+                log("built $output")
+                state.switching = true
+                state.deadline = std.sys.Clock.now() + 2000000000
+                interrupt(mut app)
+            }
+        }
+        if state.switching && app.is_some() && std.sys.Clock.now() >= state.deadline {
+            if !stop(std.mem.replace(mut app, .None), "force") { return 1 }
+            std.sys.Fs.remove(current) ?? ()
+            current = ""
+        }
+        if state.switching && app.is_none() {
+            state.switching = false
+            if std.sys.Signals.try_recv(signals)?.is_some() { break }
+            if state.pending {
+                std.sys.Fs.remove(output) ?? ()
+                continue
+            }
+            let argv: Vec<str> = [output.clone()]
+            for arg in options.args { argv.push(arg.clone()) }
+            match try launch(argv) {
+                .Ok(child) => {
+                    log("started ${child.pid()}")
+                    store_child(mut app, move child)
+                    current = output.clone()
+                },
+                .Err(e) => {
+                    log("Cannot start $output: ${e.kind.message()}. Waiting for changes.")
+                    std.sys.Fs.remove(output) ?? ()
+                },
+            }
+        }
+        if job.is_none() && ready(state, std.sys.Clock.now()) {
+            if std.sys.Signals.try_recv(signals)?.is_some() { break }
+            state.pending = false
+            generation += 1
+            output = "$dir/app-$generation"
+            started = std.sys.Clock.now()
+            let child = launch(command(options, output))?
+            log("$task ${child.pid()}")
+            store_child(mut job, move child)
+        }
+    }
+    let build_done = stop(std.mem.replace(mut job, .None), task)
+    let app_done = stop(std.mem.replace(mut app, .None), if state.switching { "force" } else { "interrupt" })
+    if build_done && app_done { 0 } else { 1 }
+}
+
+priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists("package.blood")? && ((options.entry.is_empty() && !options.testing) || !std.sys.Fs.exists("workspace.blood")?) {
+        log("Run reblood in a Blood package directory, or use --entry at the workspace root.")
+        return 2
+    }
+    if std.sys.which("blood", .BinaryOnly).is_none() {
+        log("Cannot find blood. Add the official Blood CLI to PATH.")
+        return 1
+    }
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    defer std.sys.Signals.close(move signals) ?? ()
+    let tmp = std.r#test.TempDir.with_prefix("reblood")?
+    defer tmp.close() ?? log("Cannot remove temporary build directory.")
+    let root = std.sys.Fs.resolve(".")?
+    let w = watch.Watch.open(watch.Config { ignore: [".blood", ".git", ".reblood.blood-tmp-*"], coalesce_ms: 0, gitignore: false })?
+    defer w.close()
+    if w.attach(root).is_none() || w.count() == 0 {
+        log("Cannot watch $root. Check directory permissions.")
+        return 1
+    }
+    log("Watching $root. Press Ctrl-C to stop.")
+    watch_project(options, root, tmp.path(), signals, mut w)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, Groups } {
+        let .Some(options) = parse(std.os.args()) else {
+            log(USAGE)
+            return 2
+        }
+        if options.help { std.sys.Stdio.write_out("$USAGE\n\n$HELP\n") ?? (); return 0 }
+        if options.version { std.sys.Stdio.write_out("reblood 0.1.0\n") ?? (); return 0 }
+        options.plain = options.plain || !std.sys.Stdio.is_tty(2) || std.sys.Env.var("NO_COLOR").is_some()
+        try { run(options)? } catch {
+            std.sys.IoError { kind, path } => {
+                log("reblood: $path: ${kind.message()}")
+                1
+            },
+        }
+    }
+}

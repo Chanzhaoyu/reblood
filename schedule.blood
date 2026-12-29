@@ -1,0 +1,53 @@
+namespace reblood
+
+@derive(Copy)
+priv struct Schedule {
+    pending: bool = true,
+    due: u64 = 0,
+    delay: u64 = 200000000,
+    switching: bool = false,
+    deadline: u64 = 0,
+}
+
+priv fn update(mut state: Schedule, now: u64) {
+    state.pending = true
+    state.due = now.saturating_add(state.delay)
+}
+
+priv fn ready(state: Schedule, now: u64) -> bool {
+    !state.switching && state.pending && now >= state.due
+}
+
+priv fn lock_text() -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text("package.lock") ?? ""
+}
+
+priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut names: Set<str>, options: Options, user: walk.Ignore, root: str, wait_ms: u64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Stdio } fails { std.sys.IoError } {
+    let events: Vec<watch.Event> = []
+    let _ = w.next_batch(mut events, wait_ms)?
+    let overflows: Vec<watch.Overflow> = []
+    if w.take_overflow(mut overflows) > 0 {
+        log("Watch overflow. Rescanning and scheduling a fresh run.")
+        let _ = w.rescan()
+        names = Set.new()
+        let _ = scan(mut names, root, "", user, options.testing)
+        if !std.sys.Fs.exists(root)? { fail std.sys.io(.NotFound, root) }
+        update(mut state, std.sys.Clock.now())
+    }
+    if w.watch_errors() > 0 || w.count() == 0 {
+        log("Watch coverage lost. Check directory access and file descriptor limits.")
+        fail std.sys.io(.Invalid, root)
+    }
+    for event in events {
+        if !event.path.starts_with("$root/") { continue }
+        let rel = event.path[root.len() + 1..event.path.len()].clone()
+        if !affected(mut names, root, rel, user, options.testing, event.kind) { continue }
+        if rel == "package.lock" {
+            let latest = lock_text()
+            if latest == lock { continue }
+            lock = latest
+        }
+        if options.verbose { log("Change: $rel") }
+        update(mut state, std.sys.Clock.now())
+    }
+}

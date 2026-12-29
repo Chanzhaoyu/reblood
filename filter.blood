@@ -1,0 +1,106 @@
+namespace reblood
+
+priv fn exclusions(patterns: Vec<str>) -> walk.Ignore {
+    let rules = walk.Ignore.empty()
+    for p in patterns {
+        rules.add("", if p.starts_with("/") { p.clone() } else { "/$p" })
+    }
+    rules
+}
+
+priv fn candidate(rel: str, testing: bool) -> bool {
+    if rel == ".env" || rel == "package.lock" { return true }
+    if !rel.ends_with(".blood") { return false }
+    testing || !(rel.ends_with("_tests.blood") || rel.ends_with("_spec.blood") || rel == "tests.blood" || rel.ends_with("/tests.blood"))
+}
+
+priv fn add_rules(mut rules: walk.Ignore, root: str, base: str) needs { std.sys.Fs } {
+    let file = if base.is_empty() { "$root/.gitignore" } else { "$root/$base/.gitignore" }
+    if (try std.sys.Fs.stat(file)) is .Ok(info) {
+        if info.kind is .File { rules.add(base, std.sys.Fs.read_text(file) ?? "") }
+    }
+}
+
+// Read only the ancestors of each candidate so rule edits take effect immediately.
+priv fn included(rel: str, root: str, user: walk.Ignore, testing: bool) -> bool needs { std.sys.Fs } {
+    candidate(rel, testing) && allowed(rel, root, user, .File)
+}
+
+priv fn allowed(rel: str, root: str, user: walk.Ignore, kind: walk.EntryKind) -> bool needs { std.sys.Fs } {
+    if user.ignored(rel, kind) { return false }
+    if kind is .Dir {
+        let leaf = rel.split("/")
+        if internal(leaf[leaf.len() - 1]) { return false }
+    }
+    if rel == "package.blood" || rel == "package.lock" || rel == ".env" { return true }
+    let git = walk.Ignore.empty()
+    add_rules(mut git, root, "")
+    let parts = rel.split("/")
+    let base = ""
+    for i in 0..(parts.len() - 1) {
+        let part = parts[i]
+        if internal(part) { return false }
+        if i > 0 { base.push("/") }
+        base.push(part)
+        if user.ignored(base, .Dir) || git.ignored(base, .Dir) { return false }
+        if (try std.sys.Fs.stat("$root/$base")) is .Ok(info) {
+            if info.kind is .Symlink { return false }
+        }
+        add_rules(mut git, root, base)
+    }
+    !git.ignored(rel, kind)
+}
+
+// A moved directory may produce just one event, without any child paths.
+// Keep only candidate names so removal can be checked after the tree is gone.
+priv fn scan(mut names: Set<str>, root: str, base: str, user: walk.Ignore, testing: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } {
+    let stack: Vec<str> = [base.clone()]
+    let changed = false
+    while stack.len() > 0 {
+        let dir = stack.pop() ?? ""
+        if !dir.is_empty() && !allowed(dir, root, user, .Dir) { continue }
+        let path = "$root/$dir"
+        let entries = try { std.sys.Fs.list(path)? } catch {
+            std.sys.IoError { kind: .NotFound, .. } => continue,
+            e => {
+                log("Cannot scan $path: ${e.kind.message()}")
+                continue
+            },
+        }
+        for entry in entries {
+            let rel = if dir.is_empty() { entry.name.clone() } else { "$dir/${entry.name}" }
+            if entry.kind is .Dir {
+                stack.push(rel)
+            } else if candidate(rel, testing) {
+                if names.insert(rel.clone()) && included(rel, root, user, testing) { changed = true }
+            }
+        }
+    }
+    changed
+}
+
+priv fn affected(mut names: Set<str>, root: str, rel: str, user: walk.Ignore, testing: bool, kind: watch.Kind) -> bool needs { std.sys.Fs, std.sys.Stdio } {
+    if kind is .Delete {
+        let removed: Vec<str> = []
+        let prefix = "$rel/"
+        for name in names.items_view() {
+            if name.starts_with(prefix) { removed.push(name.clone()) }
+        }
+        let changed = false
+        for name in removed {
+            let _ = names.remove(name)
+            if included(name, root, user, testing) { changed = true }
+        }
+        let _ = names.remove(rel)
+        return changed || included(rel, root, user, testing)
+    }
+    if (try std.sys.Fs.stat("$root/$rel")) is .Ok(info) {
+        if info.kind is .Dir { return scan(mut names, root, rel, user, testing) }
+    }
+    if candidate(rel, testing) { let _ = names.insert(rel.clone()) }
+    included(rel, root, user, testing)
+}
+
+priv fn internal(name: str) -> bool {
+    name == ".git" || name == ".blood" || name.starts_with(".reblood.blood-tmp-")
+}

@@ -1,0 +1,23 @@
+class Reblood < Formula
+  desc "Rebuild native Blood programs on save and restart after a successful build"
+  homepage "https://github.com/OWNER/REPO"
+  url "https://github.com/OWNER/REPO/releases/download/v0.1.0/reblood-0.1.0-macos-arm64.tar.gz"
+  version "0.1.0"
+  sha256 "REPLACE_WITH_FINAL_ARCHIVE_SHA256"
+  license "MIT"
+
+  depends_on arch: :arm64
+  depends_on macos: :sequoia
+
+  def install
+    bin.install "reblood"
+  end
+
+  def caveats
+    "Install the official Blood CLI and your project's build tools to run or test a project."
+  end
+
+  test do
+    assert_equal "reblood #{version}", shell_output("#{bin}/reblood --version").strip
+  end
+end

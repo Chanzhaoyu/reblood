@@ -1,0 +1,113 @@
+HTTP A 34969 worker 34999 port 43821
+sample 0 rss_kib=10784 files=1 fds=18
+HTTP v1 35079 worker 35125 port 43821
+HTTP v2 35198 worker 35224 port 43821
+HTTP v3 35298 worker 35323 port 43821
+HTTP v4 35396 worker 35422 port 43821
+HTTP v5 35495 worker 35521 port 43821
+HTTP v6 35595 worker 35622 port 43821
+HTTP v7 35714 worker 35741 port 43821
+HTTP v8 35854 worker 35896 port 43821
+HTTP v9 36002 worker 36048 port 43821
+HTTP v10 36146 worker 36182 port 43821
+sample 10 rss_kib=9936 files=1 fds=18
+HTTP v11 36317 worker 36365 port 43821
+HTTP v12 36484 worker 36537 port 43821
+HTTP v13 36654 worker 36699 port 43821
+HTTP v14 36811 worker 36851 port 43821
+HTTP v15 37005 worker 37051 port 43821
+HTTP v16 37171 worker 37213 port 43821
+HTTP v17 37319 worker 37375 port 43821
+HTTP v18 37515 worker 37558 port 43821
+HTTP v19 37674 worker 37720 port 43821
+HTTP v20 37856 worker 37907 port 43821
+sample 20 rss_kib=9984 files=1 fds=18
+HTTP v21 38059 worker 38110 port 43821
+HTTP v22 38234 worker 38288 port 43821
+HTTP v23 38417 worker 38472 port 43821
+HTTP v24 38600 worker 38649 port 43821
+HTTP v25 38788 worker 38849 port 43821
+HTTP v26 38967 worker 39006 port 43821
+HTTP v27 39097 worker 39129 port 43821
+HTTP v28 39293 worker 39366 port 43821
+HTTP v29 39493 worker 39553 port 43821
+HTTP v30 39670 worker 39725 port 43821
+sample 30 rss_kib=10016 files=1 fds=18
+HTTP v31 39921 worker 39978 port 43821
+HTTP v32 40109 worker 40163 port 43821
+HTTP v33 40292 worker 40329 port 43821
+HTTP v34 40428 worker 40465 port 43821
+HTTP v35 40561 worker 40596 port 43821
+HTTP v36 40746 worker 40776 port 43821
+HTTP v37 40862 worker 40893 port 43821
+HTTP v38 40979 worker 41011 port 43821
+HTTP v39 41148 worker 41211 port 43821
+HTTP v40 41371 worker 41405 port 43821
+sample 40 rss_kib=10048 files=1 fds=18
+HTTP v41 41498 worker 41525 port 43821
+HTTP v42 41608 worker 41634 port 43821
+HTTP v43 41740 worker 41767 port 43821
+HTTP v44 41840 worker 41866 port 43821
+HTTP v45 41939 worker 41966 port 43821
+HTTP v46 42039 worker 42065 port 43821
+HTTP v47 42157 worker 42182 port 43821
+HTTP v48 42255 worker 42281 port 43821
+HTTP v49 42380 worker 42406 port 43821
+HTTP v50 42474 worker 42505 port 43821
+sample 50 rss_kib=10080 files=1 fds=18
+HTTP v51 42590 worker 42630 port 43821
+HTTP v52 42700 worker 42725 port 43821
+HTTP v53 42795 worker 42820 port 43821
+HTTP v54 42893 worker 42919 port 43821
+HTTP v55 43013 worker 43048 port 43821
+HTTP v56 43133 worker 43159 port 43821
+HTTP v57 43234 worker 43259 port 43821
+HTTP v58 43332 worker 43358 port 43821
+HTTP v59 43431 worker 43457 port 43821
+HTTP v60 43530 worker 43556 port 43821
+sample 60 rss_kib=10112 files=1 fds=18
+HTTP v61 43640 worker 43666 port 43821
+HTTP v62 43739 worker 43764 port 43821
+HTTP v63 43841 worker 43866 port 43821
+HTTP v64 43940 worker 43966 port 43821
+HTTP v65 44101 worker 44144 port 43821
+HTTP v66 44258 worker 44307 port 43821
+HTTP v67 44422 worker 44469 port 43821
+HTTP v68 44584 worker 44627 port 43821
+HTTP v69 44737 worker 44779 port 43821
+HTTP v70 44902 worker 44952 port 43821
+sample 70 rss_kib=10144 files=1 fds=18
+HTTP v71 45107 worker 45139 port 43821
+HTTP v72 45333 worker 45386 port 43821
+HTTP v73 45499 worker 45560 port 43821
+HTTP v74 45683 worker 45725 port 43821
+HTTP v75 45851 worker 45896 port 43821
+HTTP v76 46007 worker 46058 port 43821
+HTTP v77 46142 worker 46167 port 43821
+HTTP v78 46241 worker 46267 port 43821
+HTTP v79 46340 worker 46366 port 43821
+HTTP v80 46439 worker 46465 port 43821
+sample 80 rss_kib=9968 files=1 fds=18
+HTTP v81 46549 worker 46575 port 43821
+HTTP v82 46672 worker 46696 port 43821
+HTTP v83 46771 worker 46796 port 43821
+HTTP v84 46870 worker 46895 port 43821
+HTTP v85 46969 worker 46996 port 43821
+HTTP v86 47071 worker 47096 port 43821
+HTTP v87 47169 worker 47196 port 43821
+HTTP v88 47279 worker 47305 port 43821
+HTTP v89 47376 worker 47405 port 43821
+HTTP v90 47478 worker 47504 port 43821
+sample 90 rss_kib=10000 files=1 fds=18
+HTTP v91 47589 worker 47615 port 43821
+HTTP v92 47687 worker 47718 port 43821
+HTTP v93 47789 worker 47815 port 43821
+HTTP v94 47886 worker 47914 port 43821
+HTTP v95 48011 worker 48037 port 43821
+HTTP v96 48116 worker 48141 port 43821
+HTTP v97 48223 worker 48250 port 43821
+HTTP v98 48334 worker 48360 port 43821
+HTTP v99 48443 worker 48468 port 43821
+HTTP v100 48539 worker 48567 port 43821
+sample 100 rss_kib=10016 files=1 fds=18
+Clean exit INT

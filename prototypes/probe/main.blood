@@ -1,0 +1,100 @@
+namespace probe
+
+priv fn launch(argv: Vec<str>) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    std.sys.spawn_io(std.sys.argv_command(argv), std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true
+    })?
+}
+
+priv fn log(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out("$s\n") ?? ()
+}
+
+@derive(Copy)
+priv enum ResultKind { Stop, Failed, Built }
+
+priv fn build(signals: std.sys.SignalWatcher, path: str) -> ResultKind needs { std.sys.Process, std.sys.Signals, std.sys.Stdio } fails { std.sys.IoError } {
+    let job = launch(["blood", "build", "--dev", "-o", path.clone()])?
+    defer job.abort()
+    log("build ${job.pid()}")
+    loop {
+        if std.sys.Signals.wait(signals, .Some(20000000))?.is_some() {
+            log("cancel build")
+            return .Stop
+        }
+        if job.try_wait()? is .Some(status) {
+            if status is .Code(0) {
+                log("built $path")
+                return .Built
+            }
+            log("build failed")
+            return .Failed
+        }
+    }
+}
+
+priv fn changed(mut w: watch.Watch, signals: std.sys.SignalWatcher) -> bool needs { std.os.Libc, std.sys.Clock, std.sys.Fs, std.sys.Signals, std.sys.Stdio } fails { std.sys.IoError } {
+    let events: Vec<watch.Event> = []
+    loop {
+        if std.sys.Signals.try_recv(signals)?.is_some() { return false }
+        events.clear()
+        let _ = w.next_batch(mut events, 40)?
+        for e in events {
+            if relevant(e.path) {
+                log("change ${e.path}")
+                return true
+            }
+        }
+    }
+}
+
+priv fn stop(move app: std.sys.IoChild) needs { std.sys.Process, std.sys.Stdio, std.sys.ProcSys } {
+    let pid = app.pid().to_i32()
+    if pid > 1 && (app.try_wait() ?? .Some(.Unknown)).is_none() {
+        let _ = std.sys.ProcSys.kill(-pid, 2)
+        if (app.wait_within(2000000000) ?? .None).is_none() { log("force $pid") }
+    }
+    app.abort()
+    log("reaped $pid")
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys } {
+        let args = std.os.args()
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer std.sys.Signals.close(move signals) ?? ()
+        let w = watch.Watch.open(watch.Config { ignore: [".blood", ".git"], coalesce_ms: 80, gitignore: false })?
+        defer w.close()
+        if w.attach(".").is_none() { log("watch failed"); return }
+        let n: u64 = 0
+        loop {
+            let path = "${args[0]}/v$n"
+            let result = build(signals, path)?
+            if result is .Stop { return }
+            if result is .Built { break }
+            if !changed(mut w, signals)? { return }
+        }
+        loop {
+            if std.sys.Signals.try_recv(signals)?.is_some() { return }
+            let app = launch(["${args[0]}/v$n", args[1].clone()])?
+            defer stop(move app)
+            log("started ${app.pid()}")
+            loop {
+                if !changed(mut w, signals)? { return }
+                n += 1
+                let result = build(signals, "${args[0]}/v$n")?
+                if result is .Stop { return }
+                if result is .Built { break }
+            }
+        }
+    }
+}
+
+priv fn relevant(path: str) -> bool {
+    path.ends_with(".blood")
+}
+
+test "watch Blood sources and skip output files" {
+    assert relevant("new/sub/extra.blood")
+    assert !relevant("v1")
+}

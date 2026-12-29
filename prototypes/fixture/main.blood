@@ -1,0 +1,47 @@
+namespace demo
+
+priv fn serve(port: u16) needs { std.sys.Net, std.sys.Process } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(.V4 { ip: std.sys.Ipv4Addr { addr: 0x7f000001 }, port: port }, std.sys.ListenOptions {})?
+    defer std.sys.Net.close(move listener) ?? ()
+    let body = identity(std.sys.Process.pid())
+    let reply = std.bytes.of_str("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: ${body.len()}\r\n\r\n$body")
+    loop {
+        let fd = std.sys.Net.accept(listener)?
+        defer std.sys.Net.close(move fd) ?? ()
+        let bytes = std.bytes.Bytes.new()
+        let _ = std.sys.Net.recv_upto(fd, mut bytes, 4096)?
+        std.sys.Net.send(fd, reply)?
+    }
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args[0] == "worker" {
+            let signals = std.sys.Signals.open([.Int])?
+            defer std.sys.Signals.close(move signals) ?? ()
+            std.sys.Stdio.write_out("worker ${std.sys.Process.pid()}\n")?
+            loop { let _ = std.sys.Signals.wait(signals, .None)? }
+        }
+        let port = (std.num.parse_u64(args[0]) ?? 0).to_u16()
+        let worker = std.sys.spawn_io(std.sys.argv_command([std.sys.Process.self_path()?, "worker"]), std.sys.SpawnOptions {
+            stdin: .Null, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true
+        })?
+        defer worker.abort()
+        if version() == "C" {
+            let signals = std.sys.Signals.open([.Int])?
+            defer std.sys.Signals.close(move signals) ?? ()
+            serve(port)?
+        } else {
+            serve(port)?
+        }
+    }
+}
+
+priv fn identity(pid: u32) -> str {
+    "${version()} $pid"
+}
+
+test "HTTP body identifies this build and process" {
+    assert identity(42) == "${version()} 42"
+}

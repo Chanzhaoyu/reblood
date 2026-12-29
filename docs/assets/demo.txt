@@ -1,0 +1,32 @@
+reblood
+Watching <project>. Press Ctrl-C to stop.
+build 50801
+ok: built demo.main -> <session>/app-1
+built <session>/app-1
+started 50812
+worker 50818
+build 50869
+ok: built demo.main -> <session>/app-2
+built <session>/app-2
+started 50883
+worker 50891
+build 50894
+[load] rejected syntax_error: unsupported item (version.blood) at version.blood:1:1
+ --> version.blood:1:1
+  |
+1 | invalid source
+root cause: 1 file failed to parse (downstream binding skipped); fix the parse error first (pass --all-errors to show all)
+build failed (code 1). Waiting for changes.
+Previous application is still running.
+build 50901
+ok: built demo.main -> <session>/app-4
+built <session>/app-4
+started 50915
+worker 50921
+^Cforce 50915
+
+HTTP GET 127.0.0.1:50215/
+initial build    A 50812
+save B           B 50883
+syntax error     B 50883
+fix and save C   C 50915

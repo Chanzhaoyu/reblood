@@ -1,0 +1,2 @@
+namespace demo
+pub fn version() -> str { "A" }
