@@ -23,20 +23,16 @@ Prebuilt binaries support macOS 15+ on Apple Silicon and Linux on x86_64 or arm6
 
 ### Homebrew
 
-First-time installs must specify the repository URL because there is no separate `homebrew-renora` repo.
-
 **macOS** · Apple Silicon
 
 ```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
-  brew install --cask chanzhaoyu/renora/reblood
+brew install --cask chanzhaoyu/tap/reblood
 ```
 
 **Linux** · Homebrew needs GCC. On Ubuntu, install `build-essential` first.
 
 ```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
-  brew install --formula chanzhaoyu/renora/reblood
+brew install --formula chanzhaoyu/tap/reblood
 ```
 
 ### Shell
@@ -121,13 +117,13 @@ For project installs, use `./bin/reblood uninstall`. Check the path and type `y`
 
 | Installed via | Command |
 | --- | --- |
-| Homebrew on macOS | `brew uninstall --cask chanzhaoyu/renora/reblood` |
-| Homebrew on Linux | `brew uninstall --formula chanzhaoyu/renora/reblood` |
+| Homebrew on macOS | `brew uninstall --cask chanzhaoyu/tap/reblood` |
+| Homebrew on Linux | `brew uninstall --formula chanzhaoyu/tap/reblood` |
 | Shell or source, default directory | `unlink "$HOME/.local/bin/reblood"` |
 | Project | `unlink ./bin/reblood` from the project root |
 | Manual download or custom directory | `unlink /path/to/reblood` using the actual executable path |
 
-These commands keep your project and `.reblood.toml`. If no other tools use this tap, you can also run `brew untap chanzhaoyu/renora`.
+These commands keep your project and `.reblood.toml`. If no other tools use this tap, you can also run `brew untap chanzhaoyu/tap`.
 
 ## Q&A
 

@@ -4,16 +4,12 @@ Release binaries support macOS 15+ on Apple Silicon and Linux on arm64 or x86_64
 
 ## Homebrew
 
-首次安装必须带仓库 URL，因为目前没有独立的 `homebrew-renora` 仓库；直接运行 `brew install` 会因找不到 `homebrew-renora` 而失败。已通过旧 tap 安装的用户可直接升级，无需再次添加。
-
-```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
-```
+ReBlood 通过独立的 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 分发，直接运行安装命令即可。此前通过 `chanzhaoyu/renora` 安装的用户可先执行 `brew uninstall` 和 `brew untap chanzhaoyu/renora` 后切换。
 
 | Platform | Install | Update | Uninstall |
 | --- | --- | --- | --- |
-| macOS | `brew install --cask chanzhaoyu/renora/reblood` | `brew upgrade --cask reblood` | `brew uninstall --cask reblood` |
-| Linux | `brew install --formula chanzhaoyu/renora/reblood` | `brew upgrade --formula reblood` | `brew uninstall --formula reblood` |
+| macOS | `brew install --cask chanzhaoyu/tap/reblood` | `brew upgrade --cask reblood` | `brew uninstall --cask reblood` |
+| Linux | `brew install --formula chanzhaoyu/tap/reblood` | `brew upgrade --formula reblood` | `brew uninstall --formula reblood` |
 
 Linux Homebrew needs GCC. On Ubuntu, install `build-essential` first.
 

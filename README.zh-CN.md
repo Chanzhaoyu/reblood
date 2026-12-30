@@ -23,20 +23,16 @@
 
 ### Homebrew
 
-首次安装必须带仓库 URL，因为目前没有独立的 `homebrew-renora` 仓库。
-
 **macOS** · Apple Silicon
 
 ```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
-  brew install --cask chanzhaoyu/renora/reblood
+brew install --cask chanzhaoyu/tap/reblood
 ```
 
 **Linux** · Homebrew 需要 GCC，Ubuntu 可先安装 `build-essential`。
 
 ```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
-  brew install --formula chanzhaoyu/renora/reblood
+brew install --formula chanzhaoyu/tap/reblood
 ```
 
 ### Shell
@@ -121,13 +117,13 @@ reblood uninstall
 
 | 安装方式 | 卸载命令 |
 | --- | --- |
-| macOS Homebrew | `brew uninstall --cask chanzhaoyu/renora/reblood` |
-| Linux Homebrew | `brew uninstall --formula chanzhaoyu/renora/reblood` |
+| macOS Homebrew | `brew uninstall --cask chanzhaoyu/tap/reblood` |
+| Linux Homebrew | `brew uninstall --formula chanzhaoyu/tap/reblood` |
 | Shell 或源码安装到默认目录 | `unlink "$HOME/.local/bin/reblood"` |
 | 项目内安装 | 在项目根目录执行 `unlink ./bin/reblood` |
 | 手动下载或自定义目录 | 把 `unlink /path/to/reblood` 中的路径换成实际程序路径 |
 
-以上命令会保留项目和 `.reblood.toml`。如果没有其他工具使用该 tap，还可以运行 `brew untap chanzhaoyu/renora`。
+以上命令会保留项目和 `.reblood.toml`。如果没有其他工具使用该 tap，还可以运行 `brew untap chanzhaoyu/tap`。
 
 ## 常见问题
 

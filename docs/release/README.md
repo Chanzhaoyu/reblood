@@ -10,6 +10,6 @@
 gh workflow run release.yml --ref v0.1.2 -f publish=true
 ```
 
-发布任务使用 `contents: write` 创建 GitHub Release。若它是最新版，工作流还会把 Linux Formula 和 macOS Cask 提交到默认分支的 `Formula/reblood.rb` 和 `Casks/reblood.rb`。配方中的三组 SHA-256 均来自本次归档。本仓库直接用作 Homebrew tap，安装命令见[安装说明](../install.md)。
+发布任务使用 `contents: write` 创建 GitHub Release。若它是最新版，且仓库 Secrets 中已配置 `HOMEBREW_TAP_TOKEN`（对 `Chanzhaoyu/homebrew-tap` 有 `Contents: Read and write` 权限），工作流还会自动把 Linux Formula 和 macOS Cask 推送到 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 的 `Formula/reblood.rb` 和 `Casks/reblood.rb`。配方中的三组 SHA-256 均来自本次归档。安装命令见[安装说明](../install.md)。
 
-如果默认分支禁止直接提交，Release 可能已经公开。请核对发布状态，从该 Release 下载配方和清单，校验后用 `sh scripts/homebrew-cask.sh Formula/reblood.rb >Casks/reblood.rb` 同步 Cask，通过 PR 合入这两个文件，无需重复发布。首次发布后应在干净环境验证 README 中的安装命令。
+如果未配置 `HOMEBREW_TAP_TOKEN` 或推送失败，Release 仍会公开。请从该 Release 下载 `reblood.rb` 和 `SHA256SUMS.txt`，校验后用 `sh scripts/homebrew-cask.sh reblood.rb > Casks/reblood.rb` 生成 Cask，手动提交到 `Chanzhaoyu/homebrew-tap`，无需重复发布。首次发布后应在干净环境验证 README 中的安装命令。
