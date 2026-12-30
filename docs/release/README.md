@@ -8,7 +8,7 @@
 
 | 任务 | 执行内容 |
 | --- | --- |
-| `package` | 在 `macos-arm64`、`linux-x86_64` 和 `linux-arm64` 三个平台分别执行 `scripts/check.sh`，构建原生归档，并用 `tests/install.sh` 验证本次生成的包。 |
+| `package` | Linux 的 `linux-x86_64` 和 `linux-arm64` 分别在对应平台执行完整检查、构建并验证安装包。`macos-arm64` 在 Ubuntu x86_64 上使用固定版本的官方 Blood 和 Zig 交叉构建，校验 Mach-O 架构、最低系统版本、归档内容与校验值。 |
 | `assemble` | 校验三个归档的内容和安装脚本，生成 Homebrew Formula 与统一的 SHA-256 校验清单。 |
 | `publish` | 下载本次运行的汇总产物，复核 SHA-256 和 Formula 的 Ruby 语法，自动生成发布说明并创建公开的 GitHub Release。 |
 
@@ -22,3 +22,9 @@
 - `Casks/reblood.rb` 由 [homebrew-cask.sh](../../scripts/homebrew-cask.sh) 根据同一份 Formula 生成，供 macOS 安装。
 
 缺少令牌时，工作流会发出警告并跳过同步。若推送失败，已创建的 Release 仍然公开。此时按[发布清单](CHECKLIST.md)补同步 tap 即可。用户安装命令见[安装说明](../install.md)。
+
+## macOS 交叉构建
+
+GitHub 的 macOS ARM64 标准 runner 可能长时间排队。发布工作流改用 Ubuntu x86_64 runner，通过 [setup-zig.sh](../../scripts/setup-zig.sh) 安装固定校验值的 Zig 0.17.1，再由 [package-macos-cross.sh](../../scripts/package-macos-cross.sh) 调用官方 Blood 的 `aarch64-apple-darwin` 目标生成归档。产物保持 macOS 15.0 最低版本、Apple Silicon arm64 架构和原有文件名。
+
+CI 每次在 Ubuntu x86_64 上演练同一打包脚本。发布前仍建议在 Apple Silicon Mac 上运行 [tests/install.sh](../../tests/install.sh) 或对下载的归档执行 smoke test，以验证实际运行行为。

@@ -65,6 +65,8 @@ bash tests/http.sh "$PWD/reblood" --stress
 
 For packaging or installer changes, also run `bash tests/install.sh`. It builds a fresh native archive, starts an ephemeral loopback download server, exercises failures that must retain the old executable, and runs the installed binary against the HTTP fixture. `bash tests/release.sh` checks that missing platforms, installer drift, and archives carrying extra runtime files are rejected.
 
+On x86_64 Linux, `bash scripts/setup-zig.sh` followed by `bash scripts/package-macos-cross.sh "v$(awk -F'"' '/^[[:space:]]*version:/ {print $2}' package.blood)" /tmp/reblood-cross` exercises the macOS ARM64 packaging path. Run the extracted `reblood` binary on an Apple Silicon Mac before changing the cross linker or deployment target.
+
 Test changes to timing with explicit events or a controllable clock. Use a readiness probe, a deadline, and failure cleanup in end-to-end tests. Verify that a broken build leaves the old PID serving requests. Check the worker group after shutdown. Do not kill an existing service to make a test pass.
 
 ## Prepare a contribution

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Build macOS ARM64 release archives on Linux with pinned Blood and Zig toolchains, removing the dependency on queued GitHub macOS runners.
+
 ## [0.1.6](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.6)
 
 - Retry the previous executable once if a replacement cannot start or fails within the first 500 ms.

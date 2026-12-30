@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
@@ -28,3 +28,11 @@ jobs:
         run: bash scripts/check.sh
       - name: Rehearse installation on the current platform
         run: bash tests/install.sh
+      - name: Install pinned Zig cross linker
+        if: matrix.runner == 'ubuntu-24.04'
+        run: bash scripts/setup-zig.sh
+      - name: Verify macOS ARM64 release packaging
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          version=$(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood)
+          bash scripts/package-macos-cross.sh "v$version" "$RUNNER_TEMP/macos-cross"
