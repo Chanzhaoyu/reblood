@@ -9,8 +9,8 @@
 ### macOS · Apple Silicon，macOS 15 及以上
 
 ```sh
-brew tap renora/tap https://github.com/Chanzhaoyu/reblood.git
-brew install --cask renora/tap/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
+brew install --cask chanzhaoyu/renora/reblood
 ```
 
 Intel Mac 暂无预编译包。

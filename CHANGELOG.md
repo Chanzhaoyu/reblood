@@ -3,7 +3,7 @@
 ## [0.1.1](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.1)
 
 - Add `reblood update` for standalone binaries and Homebrew installations.
-- Document macOS installation with the Renora tap and Linux installation with the shell script.
+- Document macOS installation with the `chanzhaoyu/renora` tap and Linux installation with the shell script.
 - Remove obsolete prototype tools and move HTTP and Linux watcher tests into `tests/`.
 
 ## [0.1.0](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.0)

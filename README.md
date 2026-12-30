@@ -9,8 +9,8 @@ Live reload for [Blood](https://blood-lang.org/). Save to rebuild. If compilatio
 ### macOS · Apple Silicon, macOS 15+
 
 ```sh
-brew tap renora/tap https://github.com/Chanzhaoyu/reblood.git
-brew install --cask renora/tap/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
+brew install --cask chanzhaoyu/renora/reblood
 ```
 
 Intel Macs have no prebuilt package.
