@@ -35,7 +35,8 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ```sh
 brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
-brew install chanzhaoyu/reblood/reblood
+brew install --cask chanzhaoyu/reblood/reblood     # macOS
+brew install --formula chanzhaoyu/reblood/reblood  # Linux
 ```
 
 ## 快速开始

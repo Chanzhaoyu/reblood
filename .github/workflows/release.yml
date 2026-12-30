@@ -97,9 +97,11 @@ jobs:
           set -euo pipefail
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           [[ "$latest" == "$GITHUB_REF_NAME" ]] || exit 0
-          mkdir -p Formula
+          mkdir -p Formula Casks
           cp dist/reblood.rb Formula/reblood.rb
-          git add Formula/reblood.rb
+          sh scripts/homebrew-cask.sh dist/reblood.rb >Casks/reblood.rb
+          ruby -c Casks/reblood.rb
+          git add Formula/reblood.rb Casks/reblood.rb
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

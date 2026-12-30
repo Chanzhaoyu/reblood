@@ -24,9 +24,12 @@ reject() {
 make_dir "$tmp/good"
 bash scripts/assemble-release.sh "$tmp/good" >"$tmp/log"
 [[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 6 ]]
+sh scripts/homebrew-cask.sh "$tmp/good/reblood.rb" >"$tmp/cask.rb"
+grep -Fq "version \"$version\"" "$tmp/cask.rb"
 for host in "${hosts[@]}"; do
     archive=reblood-$version-$host.tar.gz
     hash=$(awk -v file="$archive" '$2 == file { print $1 }' "$tmp/good/SHA256SUMS.txt")
+    if [[ $host == macos-arm64 ]]; then grep -Fq "sha256 \"$hash\"" "$tmp/cask.rb"; fi
     grep -Fq "/v$version/$archive" "$tmp/good/reblood.rb"
     grep -Fq "sha256 \"$hash\"" "$tmp/good/reblood.rb"
     [[ $(tar -tzf "$tmp/good/$archive" | LC_ALL=C sort | tr '\n' ' ') == 'LICENSE reblood ' ]]

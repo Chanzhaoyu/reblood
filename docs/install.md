@@ -24,13 +24,14 @@ Use a writable destination. For a user install, add `export PATH="$HOME/.local/b
 
 ## Homebrew
 
-仓库自身作为 tap，首次安装需要显式指定仓库地址。后续通过 Homebrew 升级和卸载。
+仓库自身作为 tap，首次安装需要显式指定仓库地址。按系统选择一条安装命令。升级和卸载示例适用于 macOS，Linux 将 `--cask` 换成 `--formula`。
 
 ```sh
 brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
-brew install chanzhaoyu/reblood/reblood
-brew upgrade chanzhaoyu/reblood/reblood
-brew uninstall chanzhaoyu/reblood/reblood
+brew install --cask chanzhaoyu/reblood/reblood     # macOS
+brew install --formula chanzhaoyu/reblood/reblood  # Linux
+brew upgrade --cask chanzhaoyu/reblood/reblood
+brew uninstall --cask chanzhaoyu/reblood/reblood
 ```
 
 ## Release archives / 发布包
