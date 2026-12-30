@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.5](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.5)
+
+- Run `brew update` before `brew upgrade` during `reblood update` for Homebrew installations so local tap caches stay current.
+
 ## [0.1.4](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.4)
 
 - Switch Homebrew distribution to the dedicated `Chanzhaoyu/homebrew-tap` repository so users can install with `brew install --cask chanzhaoyu/tap/reblood` (macOS) or `brew install --formula chanzhaoyu/tap/reblood` (Linux) without a separate `brew tap` step.
