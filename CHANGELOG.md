@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.4](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.4)
+
+- Switch Homebrew distribution to the dedicated `Chanzhaoyu/homebrew-tap` repository so users can install with `brew install --cask chanzhaoyu/tap/reblood` (macOS) or `brew install --formula chanzhaoyu/tap/reblood` (Linux) without a separate `brew tap` step.
+- Update the release workflow to automatically sync `Formula/reblood.rb` and `Casks/reblood.rb` to `Chanzhaoyu/homebrew-tap`.
+
 ## [0.1.2](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.2)
 
 - Add `reblood uninstall` with confirmation, Homebrew support and a `--yes` option for scripts.

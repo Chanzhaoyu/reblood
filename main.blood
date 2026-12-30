@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.3"
+priv const VERSION: str = "0.1.4"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
