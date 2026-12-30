@@ -4,7 +4,6 @@
 [![Downloads](https://img.shields.io/github/downloads/Chanzhaoyu/reblood/total)](https://github.com/Chanzhaoyu/reblood/releases)
 [![CI](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Uninstall](https://img.shields.io/badge/Uninstall-555555)](#uninstall)
 
 **English** | [简体中文](README.zh-CN.md)
 

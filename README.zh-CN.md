@@ -4,7 +4,6 @@
 [![下载量](https://img.shields.io/github/downloads/Chanzhaoyu/reblood/total)](https://github.com/Chanzhaoyu/reblood/releases)
 [![CI](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml)
 [![许可证](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![卸载](https://img.shields.io/badge/%E5%8D%B8%E8%BD%BD-555555)](#卸载)
 
 [English](README.md) | **简体中文**
 
