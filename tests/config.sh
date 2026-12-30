@@ -22,7 +22,7 @@ until_ok grep -q '^got from config' "$log"
 grep -F '/tmp/.reblood.blood-tmp-' "$log"
 touch frontend/node_modules/a.html tmp/ignore.html
 sleep .5
-[[ $(grep -c '^build ' "$log") == 1 ]]
+[[ $(grep -c '^build [0-9]' "$log") == 1 ]]
 touch index.html
 until_ok grep -q '^Change: index.html' "$log"
 finish
@@ -44,7 +44,7 @@ grep -F '/cache/build/.reblood.blood-tmp-' "$log"
 mkdir generated
 touch generated/x.css frontend/vendor/a.css
 sleep .5
-[[ $(grep -c '^build ' "$log") == 1 ]]
+[[ $(grep -c '^build [0-9]' "$log") == 1 ]]
 touch frontend/app.css
 twice() { [[ $(grep -c '^got cli arg' "$log") == 2 ]]; }
 until_ok twice
