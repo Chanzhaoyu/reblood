@@ -35,7 +35,7 @@ The current source identifies itself as `0.1.0`. There is no published binary or
 | Build or test your project | The official `blood` CLI on PATH, your project's toolchain, native build tools, and project dependencies. ReBlood runs Blood in the current directory and respects its workspace and environment. |
 | Build ReBlood | [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26), Clang 16 or newer, and access to the locked official packages on the first build. The version pin belongs to ReBlood. |
 
-**Verified** on macOS 27.2.1 arm64 with Blood 0.0.26 and Apple Clang 21, and on Linux arm64 and x86_64 with Blood 0.0.26 and Clang 18.1.3. The Linux runs used Ubuntu 24.04 containers on Docker Desktop 29.6.2. The x86_64 container ran through Rosetta translation on Apple silicon. [macOS acceptance](docs/1b.md) · [Linux Docker checks](docs/linux.md) · [macOS stress run](docs/stress-macos-arm64.txt)
+**Verified** on macOS 27.2.1 arm64 with Blood 0.0.26 and Apple Clang 21, and on Linux arm64 and x86_64 with Blood 0.0.26 and Clang 18.1.3. The local Linux runs used Ubuntu 24.04 containers on Docker Desktop 29.6.2. The local x86_64 container ran through Rosetta translation on Apple silicon. The same checks later passed [GitHub-hosted CI](docs/hosted-ci.md) on native Linux x86_64, Linux arm64, and macOS arm64 runners. [macOS acceptance](docs/1b.md) · [Linux checks](docs/linux.md) · [macOS stress run](docs/stress-macos-arm64.txt)
 
 In the ReBlood source directory, run the following commands.
 

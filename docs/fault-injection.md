@@ -48,4 +48,4 @@ bash prototypes/faults.sh /tmp/reblood-fault-candidate
 
 最终脚本两架构独立复跑的原始输出见 [fault-injection.txt](fault-injection.txt)。最终 Linux 全量日志 [arm64](linux-arm64-check.txt) 和 [x86_64](linux-amd64-check.txt) 的末尾也包含故障脚本的实际 PASS 输出。Linux 产品归档仍只包含 `reblood` 与 `LICENSE`。
 
-本轮没有对 macOS FSEvents 做强制丢事件或故障注入，也没有模拟内核之外的硬件故障。实体 x86_64 性能和 GitHub 托管环境仍未实测。此验证没有更改 ReBlood 产品 Blood 源码或发布包摘要。
+本轮没有对 macOS FSEvents 做强制丢事件或故障注入，也没有模拟内核之外的硬件故障。GitHub 托管 CI 于 2026-12-30 UTC 在原生 Linux x86_64 与 arm64 runner 又分别通过两个故障场景，实际日志摘要见[托管 CI 首跑](hosted-ci.md)。共享 runner 不提供独立硬件性能测量。此次验证没有更改 ReBlood 产品 Blood 源码或发布包摘要。

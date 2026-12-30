@@ -1,6 +1,6 @@
 # ReBlood 任务清单
 
-阶段 0 至 3 的获授权本地工作已完成，包括三种原生发布候选包、三平台全量检查、失败路径和安装演练、两架构 Linux 故障注入，以及仅本地 Git 提交。尚未推送、打标签、发布 Release 或对外登记，等待用户确认。监听溢出和致命监听错误已在两架构实测，实体 x86_64 和 GitHub 托管 CI 仍待验证。用户已确认沿用 `reblood`，1A 初步试用通过。完成一项就更新证据，未验证平台单独保留。各阶段先交付可直接使用的结果、文件与实跑命令，再列未完成、风险和决定。中文汇报，CLI 与代码注释使用英文。
+阶段 0 至 3 的获授权本地工作已完成，包括三种原生发布候选包、三平台全量检查、失败路径和安装演练、两架构 Linux 故障注入。用户已创建并推送到公开仓库 `Chanzhaoyu/reblood`，首个 GitHub 托管 CI run 在 `3a368cd` 上三平台全部通过，详见[托管 CI 首跑](docs/hosted-ci.md)。Codex 未执行推送，尚未打 tag、发布 Release、创建 tap 或对外登记，等待逐项确认。监听溢出和致命监听错误已在本机两架构及托管 Linux 两架构实测，独立物理机性能基准仍未验证。用户已确认沿用 `reblood`，1A 初步试用通过。完成一项就更新证据，未验证平台单独保留。各阶段先交付可直接使用的结果、文件与实跑命令，再列未完成、风险和决定。中文汇报，CLI 与代码注释使用英文。
 
 ## 始终遵守
 
@@ -59,7 +59,8 @@
 - [x] 连续 100 次有效重启，记录失败、端口、僵尸、临时文件、资源趋势。
 - [x] macOS arm64 [本机验收记录](docs/1b.md) 和 [运行方法](docs/local.md)。
 - [x] Linux arm64、x86_64 分别在 Docker Desktop Ubuntu 24.04 容器执行[同一套检查、端到端测试和 100 次重启](docs/linux.md)。覆盖进程组、inotify、新目录和退出清理。x86_64 使用 Rosetta 转译，不当作实体 x86_64 证据。
-- [ ] 在实体 x86_64 与 GitHub 托管 runner 上复核 Linux 结果、调度时限和缓存。
+- [x] GitHub 托管 runner 复核。2026-12-30 UTC，原生 `ubuntu-24.04` x86_64、`ubuntu-24.04-arm` 和 `macos-15` arm64 在 `3a368cd` 全部通过完整检查、Linux 故障注入及安装演练。记录见[托管 CI 首跑](docs/hosted-ci.md)。
+- [ ] 独立物理 x86_64 硬件上的性能、长时间稳定性和缓存命中率基准。
 - [x] 额外故障注入验证真实内核 inotify 队列溢出重扫恢复，以及受控的不可恢复 inotify 读取错误。arm64、x86_64 结果见[故障注入报告](docs/fault-injection.md)，并纳入 Linux 的 `scripts/check.sh`。
 
 ## 阶段 2 · 开源文档，已交付
@@ -79,7 +80,7 @@
 - [x] 使用安装后的最终候选二进制在三个环境复跑 HTTP 实验。[本地演练日志](docs/release/rehearsal.txt) 已保存。
 - [x] 最终脚本在 macOS arm64、Linux arm64、Linux x86_64 各重跑完整 `scripts/check.sh` 并退出 0。Linux 运行同时覆盖真实 inotify 溢出和致命读取错误注入；三平台分别对最终原生包执行 `tests/install.sh`。
 - [x] 对先前首次后台检查中的一次偶发强制回收进行复核，新构建候选连续 10 次 `prototypes/run.sh` 全部通过，20 次 `force` 全部对应故意忽略 INT 的 C 夹具，未复现正常 A/B 超时。记录见 [1B 复核](docs/1b.md#重复回收复核)。
-- [x] 将项目与三平台发布准备提交到本机 Git 的 `main`，生成包留在忽略的 `dist/`，未推送到任何远端。
+- [x] 将项目与三平台发布准备提交到本机 Git 的 `main`，生成包留在忽略的 `dist/`。用户随后添加公开远端 `Chanzhaoyu/reblood` 并推送已有提交，见[托管 CI 首跑](docs/hosted-ci.md)。
 - [x] 追加 Linux 故障注入与重复回收验证，更新 CI 入口、Linux 原始日志、[故障报告](docs/fault-injection.md)和本清单，并再次仅提交到本机 `main`。产品 Blood 源码和三份归档摘要未变。
 - [x] 准备 [Release 正文](docs/release/notes.md)、[Homebrew 配方](docs/release/reblood.rb.in)、[topic、社区目录、awesome PR 和 Discord 文案](docs/release/outreach.md)及[远程安装草稿](docs/install-draft.md)。
 
@@ -87,8 +88,8 @@
 
 - [ ] 公开发布前由用户确认现有 `Copyright (c) 2026 ChenZhaoYu` 署名与公开仓库主体一致，决定 macOS 签名和公证方案。
 
-- [ ] 确认仓库所有者、名称、可见性、候选版本和目标提交，检查公开文件中的本机路径及依赖许可。
-- [ ] 取得对应授权后验证托管 CI、标签触发和构件下载。Linux arm64/x86_64 已通过本机 Docker 原生包构建与安装，但 GitHub 托管 runner 未实际运行。
+- [ ] 确认发布版本 `v0.1.0` 与包含最新文档同步的目标提交，继续检查公开文件中的本机路径及依赖许可。公开仓库 `Chanzhaoyu/reblood` 已由用户建立。
+- [ ] 取得对应授权后验证标签触发的 `release.yml`、候选 Actions 构件上传与下载。基础托管 CI 已通过，标签流程仍待实测。
 - [ ] 若公开前改动提交、工具链、版权或许可证，重新生成三种原生包及摘要，并重跑安装演练；不得直接沿用本机候选摘要发布远端构建产物。
 - [ ] 取得对应授权后验证 Release 下载、远程安装、tap 安装测试与升级卸载。只把已实测的渠道加入正式 README。
 
@@ -96,8 +97,8 @@
 
 每项执行前先展示内容、目标与影响，等待用户单独批准。禁止通过测试或自动化绕过。
 
-- [ ] 建仓或 git init（已有本地 .git；本轮只提交，不初始化、不推送）
-- [ ] 推送
+- [x] 建仓或 git init。用户已公开创建 `Chanzhaoyu/reblood`；本地已有 `.git`，不重复初始化。
+- [x] 推送。用户已将 `main` 的 `d61f818`、`3a368cd` 推送到 `origin/main`；后续文档同步提交仍需单独批准。
 - [ ] 打 tag
 - [ ] 发布 Release
 - [ ] 创建 tap

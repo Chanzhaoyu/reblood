@@ -35,7 +35,7 @@ reblood
 | 构建或测试目标项目 | PATH 中的官方 `blood` CLI、目标项目选用的工具链、原生构建工具及项目依赖。ReBlood 从当前目录调用 Blood，沿用项目的工作区和环境选择。 |
 | 从源码构建 ReBlood | [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26)、Clang 16 或更高版本。首次构建需能获取锁定的官方包。版本固定只适用于 ReBlood 自身。 |
 
-**已验证** macOS 27.2.1 arm64（Blood 0.0.26、Apple Clang 21），以及 Docker Desktop 29.6.2 中 Ubuntu 24.04 的 Linux arm64、x86_64（Blood 0.0.26、Clang 18.1.3）。x86_64 容器通过 Rosetta 转译运行于 Apple silicon。[macOS 本机验收](docs/1b.md) · [Linux Docker 验证](docs/linux.md) · [macOS 100 次重启记录](docs/stress-macos-arm64.txt)
+**已验证** macOS 27.2.1 arm64（Blood 0.0.26、Apple Clang 21），以及 Docker Desktop 29.6.2 中 Ubuntu 24.04 的 Linux arm64、x86_64（Blood 0.0.26、Clang 18.1.3）。本机 x86_64 容器通过 Rosetta 转译运行于 Apple silicon。同一套检查随后在 [GitHub 托管 CI](docs/hosted-ci.md) 的原生 Linux x86_64、Linux arm64 和 macOS arm64 runner 上通过。[macOS 本机验收](docs/1b.md) · [Linux 验证](docs/linux.md) · [macOS 100 次重启记录](docs/stress-macos-arm64.txt)
 
 在 ReBlood 源码根目录执行以下命令。
 

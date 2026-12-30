@@ -1,6 +1,6 @@
 # ReBlood 发布准备与本机演练
 
-2026-12-29，候选版本 `0.1.0`。只在本机生成和验证文件，未创建 Git tag、GitHub Release、远程草稿或 Homebrew tap，未推送、提 PR 或发帖。仓库没有配置远程地址。以下摘要仅对应本轮候选资产，重新构建、重新签名或更改许可证年份都会改变摘要。
+2026-12-29 本地生成并验证候选版本 `0.1.0`。用户随后创建公开仓库 `Chanzhaoyu/reblood` 并推送两个已有提交；Codex 没有执行该推送。2026-12-30 UTC，GitHub 托管 CI 在推送提交 `3a368cd` 上三平台全部通过，见[托管 CI 首跑](../hosted-ci.md)。没有创建 Git tag、GitHub Release 或 Homebrew tap，没有对外评论或发帖。以下摘要仅对应本机候选资产，重新构建、重新签名或更改许可证年份都会改变摘要。
 
 ## 结果
 
@@ -56,7 +56,8 @@ Linux 构建及安装的容器步骤见 [Linux 报告](../linux.md)。测试环�
 | 安装后运行 | 三个最终包均通过。下表为安装后二进制在真实回环 HTTP 中的版本与进程身份；每次语法错误期间 B 的 PID 和响应不变，INT 强杀及退出清理后端口可复用。 |
 | 监听故障注入 | Linux arm64、x86_64 的内核队列上限均为 16384。暂停监督进程并写入 17408 个文件后，两架构恢复磁盘最新 B、替换旧 PID、回收并释放端口。受控 inotify 读取失败两架构都以退出码 1 明确报错，没有新构建或新进程，服务组和临时目录均清理。详见[故障注入报告](../fault-injection.md)。 |
 | 重复回收复核 | 新构建候选连续 10 次 `prototypes/run.sh` 全通过，20 次强制回收全部对应故意忽略 INT 的 C 夹具，没有复现正常 A/B 超时。见[1B 复核](../1b.md#重复回收复核)。 |
-| 静态检查 | 最终脚本通过 actionlint、ShellCheck、`bash -n` 和 Ruby 语法检查；工具版本和输出摘要见[脱敏记录](rehearsal.txt)。GitHub 托管 runner 没有在线执行。 |
+| 静态检查 | 最终脚本通过 actionlint、ShellCheck、`bash -n` 和 Ruby 语法检查；工具版本和输出摘要见[脱敏记录](rehearsal.txt)。 |
+| [GitHub 托管 CI](https://github.com/Chanzhaoyu/reblood/actions/runs/52644381018) | 推送 `3a368cd` 自动触发，2026-12-30 UTC 全部成功。原生 Linux x86_64、Linux arm64、macOS arm64 各自完成固定工具链安装、完整 check、故障注入（Linux）和本平台归档安装演练。这是共享 runner 的兼容性证据，不是物理机性能基准。 |
 
 | 安装演练环境 | A | B 与错误期间保留值 | 修复后 C | 退出验证 |
 | --- | --- | --- | --- | --- |
@@ -66,14 +67,14 @@ Linux 构建及安装的容器步骤见 [Linux 报告](../linux.md)。测试环�
 
 ## 线上流程设计
 
-[CI](../../.github/workflows/ci.yml) 用于分支推送、PR、手动调用及标签流程复用，三个 runner 为 `macos-15`、`ubuntu-24.04`、`ubuntu-24.04-arm`。Actions 固定到提交 SHA。各 runner 先安装隔离工具链，执行完整 `scripts/check.sh`，再运行 `tests/install.sh` 构建并验证本平台归档。runner 架构与定点版本依据 [GitHub runner 清单](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 和 [Blood v0.0.26 发行记录](https://github.com/anomalyco/blood/releases/tag/v0.0.26)，核对日期为 2026-12-29。托管环境的可用性、网络、缓存、调度时限及安装结果仍待线上确认。
+[CI](../../.github/workflows/ci.yml) 用于分支推送、PR、手动调用及标签流程复用，三个 runner 为 `macos-15`、`ubuntu-24.04`、`ubuntu-24.04-arm`。Actions 固定到提交 SHA。各 runner 先安装隔离工具链，执行完整 `scripts/check.sh`，再运行 `tests/install.sh` 构建并验证本平台归档。runner 架构与定点版本依据 [GitHub runner 清单](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 和 [Blood v0.0.26 发行记录](https://github.com/anomalyco/blood/releases/tag/v0.0.26)，核对日期为 2026-12-29。[首轮托管 CI](https://github.com/Chanzhaoyu/reblood/actions/runs/52644381018) 已于 2026-12-30 UTC 成功，三平台网络、固定工具链下载、缓存状态、调度时限和安装演练均有实际结果。`ubuntu-24.04` 的原生 x86_64 结果补足了本机 Rosetta 的验证边界。
 
-[标签工作流](../../.github/workflows/release.yml) 在 v 开头的标签上调用完整 CI。通过后三个矩阵任务分别在各自架构的原生 runner 核对版本和平台、构建本平台归档并测试同一包，上传独立 Actions 构件，每个构件只含本平台的归档、安装脚本和本平台核对清单。最后的 `ubuntu-24.04` 任务下载三份构件，拒绝缺少任一平台或夹带额外内容的归档，重新生成组合 `SHA256SUMS.txt`，上传候选资产供人工审核。没有通用可执行文件，也没有把其他架构或 Blood 运行时合并进归档。工作流只有 `contents: read`，不调用发布 API。标签推送和 Actions 上传会使内容离开本机，因此本轮没有触发；静态检查不能证明线上流程会成功。
+[标签工作流](../../.github/workflows/release.yml) 尚未实际触发。它在 v 开头的标签上调用完整 CI。通过后三个矩阵任务分别在各自架构的原生 runner 核对版本和平台、构建本平台归档并测试同一包，上传独立 Actions 构件，每个构件只含本平台的归档、安装脚本和本平台核对清单。最后的 `ubuntu-24.04` 任务下载三份构件，拒绝缺少任一平台或夹带额外内容的归档，重新生成组合 `SHA256SUMS.txt`，上传候选资产供人工审核。没有通用可执行文件，也没有把其他架构或 Blood 运行时合并进归档。工作流只有 `contents: read`，不调用发布 API。静态检查与普通分支 CI 成功都不能证明标签工作流会成功。
 
 ## 发布前的审批顺序
 
 1. 确认公开仓库身份、版权署名 ChenZhaoYu、最终版本和是否公开。决定 macOS 签名、公证及 Linux 最低发行版政策，必要时调整文档后重新生成三份包与摘要，重跑全套检查和安装演练。
-2. 展示待提交文件和目标仓库。建仓或推送分别获批后执行。先让托管 CI 实跑并记录实际可用平台。失败时暂停。
-3. 展示拟用标签、确切提交和触发影响。分别获批后才创建并推送标签。核验下载的 Actions 工件、目标架构、版本、摘要和验签策略，不使用本机演练摘要代替托管构建产物。
+2. 仓库已公开，`3a368cd` 托管基础 CI 已成功。后续把新的本地文档提交推送前仍需单独批准，不绕过逐项审批。
+3. 展示拟用标签、确切提交、`release.yml` 触发影响与五个预期附件。获批后才创建并推送标签。核验下载的 Actions 工件、目标架构、版本、摘要和验签策略，不使用本机演练摘要代替托管构建产物。
 4. 展示[Release 正文](notes.md)、标签以及五份最终发布附件。先取得创建线上草稿的许可，再在 GitHub Releases 选择既有标签并上传。核对草稿后单独取得公开发布许可。发布后再验证真实下载、校验和升级。
 5. 逐项审阅[配方模板](reblood.rb.in)、[推广与收录文案](outreach.md)和[安装草稿](../install-draft.md)。创建 tap、设置 topic、提交目录、提 PR 和发布 Discord 分别审批。渠道仅在在线实测后加入正式 README。

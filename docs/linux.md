@@ -1,6 +1,6 @@
 # Linux 兼容性验证（Docker）
 
-2026-12-29 在 Apple silicon Mac 上使用本机 Docker Desktop 验证 Linux arm64、x86_64。两个架构均通过最终脚本的完整检查、端到端测试、真实 inotify 队列溢出恢复、不可恢复监听读取错误注入、原生发布包安装演练和连续 100 次 HTTP 重启。只使用临时容器与源码副本，未修改真实项目、未对外发布。
+2026-12-29 在 Apple silicon Mac 上使用本机 Docker Desktop 验证 Linux arm64、x86_64。两个架构均通过最终脚本的完整检查、端到端测试、真实 inotify 队列溢出恢复、不可恢复监听读取错误注入、原生发布包安装演练和连续 100 次 HTTP 重启。2026-12-30 UTC，同样的检查与故障注入又分别在 GitHub 托管原生 Linux x86_64、Linux arm64 runner 通过。测试只使用临时容器与源码副本，未修改真实项目，未创建 GitHub Release。
 
 ## 环境
 
@@ -87,9 +87,21 @@ done
 
 `docs/linux-arm64-check.txt` 与 `docs/linux-amd64-check.txt` 已更新为最终脚本的完整输出，包含 `tests/release.sh` 和 Linux 故障注入。负向测试确认缺少平台、夹带额外运行时成员及安装脚本漂移都会被组合步骤拒绝。
 
+## GitHub 托管 runner 复验
+
+2026-12-30 UTC，公开仓库 [Chanzhaoyu/reblood](https://github.com/Chanzhaoyu/reblood) 的 [CI run 52644381018](https://github.com/Chanzhaoyu/reblood/actions/runs/52644381018) 在用户推送 `3a368cd` 后自动触发并成功结束。三个任务的完整检查、打包安装和结束步骤都通过。实际日志与每一步的链接见[托管 CI 首跑](hosted-ci.md)。
+
+| Runner | 实际编译目标 | 关键结果 |
+| --- | --- | --- |
+| `ubuntu-24.04`，原生 x86_64 | `x86_64-pc-linux-gnu`，Blood `#9278c48e` | 6/6 单测，lint 零发现，完整检查与安装演练通过；真实溢出 A 5395 → B 5502，致命读取错误退出 1 并回收 A 5616、释放端口 |
+| `ubuntu-24.04-arm` | `aarch64-unknown-linux-gnu`，Blood `#be87d287` | 6/6 单测，lint 零发现，完整检查与安装演练通过；真实溢出 A 5870 → B 5965，致命读取错误退出 1 并回收 A 6074、释放端口 |
+| `macos-15` | `arm64-apple-darwin24.6.0`，Blood `#26b18274` | 6/6 单测，lint 零发现，完整检查、真实 HTTP 和安装演练通过；Linux 专用注入按设计跳过 |
+
+GitHub `ubuntu-24.04` 是原生 x86_64 环境，因此 Linux x86_64 兼容性不再只依赖本机 Rosetta。此结果不能替代性能基准和长时间浸泡。标签触发、候选构件上传及下载、Release 和 Homebrew 尚未验证。
+
 ## 仍未验证的范围
 
-- 本轮为 Docker Desktop 中的 arm64 原生容器与 x86_64 Rosetta 转译。实体 x86_64、GitHub 托管 runner、CI 调度时限与缓存仍待验证。
+- 本机 Docker 的 x86_64 结果来自 Rosetta。GitHub 托管原生 x86_64、arm64 runner 已通过同一检查，但没有做独立物理机性能测量、长时间稳定性或缓存命中率基准。
 - 发布包只在 Ubuntu 24.04 和上述容器实测，动态链接系统的 `libc.so.6`，未承诺较旧发行版或 musl。
 - `dist/` 只在本机用于待审批候选，未上传到 Release 或 Homebrew。远程安装仍未验证。
 - macOS FSEvents 的强制丢事件注入、主动脱离受管进程组的守护进程和交互式标准输入仍是范围边界。此次故障注入没有改动产品核心 Blood 代码或发布归档摘要。
