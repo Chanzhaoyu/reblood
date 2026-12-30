@@ -1,7 +1,7 @@
 namespace reblood
 
-priv const USAGE: str = "用法 reblood [init | update | uninstall] [-c FILE] [选项] [-- ARGS...]"
-priv const HELP: str = "在当前项目监听变化，按 Ctrl-C 停止。\n  uninstall      卸载当前程序，-y 或 --yes 跳过确认\n  update         更新当前安装的 ReBlood\n  init           生成 .reblood.toml，保留已有文件\n  -c, --config FILE  指定配置文件\n  --tmp-dir DIR  项目内的临时目录，默认 tmp\n  --entry NAME   指定程序入口\n  --delay TIME   保存后等待时间，如 200ms（默认）或 1s\n  --ignore GLOB  排除相对路径，可重复，如 'generated/**'\n  --include-ext EXT  额外监听文件扩展名，可重复，如 html\n  --test         运行 blood test\n  --verbose      输出触发原因和耗时\n  --no-color     关闭工具和编译器的彩色输出\n  --help         查看帮助\n  --version      查看版本"
+priv const USAGE: str = "Usage: reblood [init | update | uninstall] [-c FILE] [OPTIONS] [-- ARGS...]"
+priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 200ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          Show trigger reasons and build timings\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
 
 priv fn valid_glob(value: str) -> bool {
     !value.is_empty() && !value.contains("\n") && !value.contains("\r") && value != "/"

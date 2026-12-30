@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.2"
+priv const VERSION: str = "0.1.3"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -14,8 +14,12 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     defer stop(move job, task)
     let state = Schedule { delay: options.delay }
     let user = exclusions(patterns(options))
+    let cache = new_filter_cache()
     let names = Set.new<str>()
-    let _ = scan(mut names, root, "", user, options)
+    let _ = scan_cached(mut cache, mut names, root, "", user, options)
+    let events: Vec<watch.Event> = []
+    let overflows: Vec<watch.Overflow> = []
+    let root_prefix = "$root/"
     let lock = lock_text()
     let current = ""
     let output = ""
@@ -24,7 +28,8 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     if options.verbose { log("Trigger: initial $task") }
     loop {
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
-        collect(mut w, mut state, mut lock, mut names, options, user, root, if generation == 0 { 0 } else { 25 })?
+        let wait_ms: u64 = if generation == 0 { 0 } else if state.switching || state.pending || job.is_some() { 25 } else { 100 }
+        collect(mut w, mut state, mut lock, mut cache, mut names, mut events, mut overflows, options, user, root, root_prefix, wait_ms)?
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
         if poll(mut app)? is .Some(status) {
             if !state.switching { log("Application exited: ${describe(status)}. Waiting for changes.") }
@@ -109,13 +114,14 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
         base.push("/$part")
         if !std.sys.Fs.exists(base)? { std.sys.Fs.make_dir_all(base)? }
         if !(std.sys.Fs.stat(base)?.kind is .Dir) {
-            log("临时目录必须位于项目内，不能使用符号链接 $base")
+            log("Temporary directory must be inside the project and cannot use symlinks: $base")
             return 2
         }
     }
     let tmp = std.r#test.TempDir.new_in(base, "reblood")?
     defer tmp.close() ?? log("Cannot remove temporary build directory.")
-    let w = watch.Watch.open(watch.Config { ignore: patterns(options), coalesce_ms: 0, gitignore: false })?
+    let coalesce: u64 = if options.delay == 0 { 0 } else { 20 }
+    let w = watch.Watch.open(watch.Config { ignore: patterns(options), coalesce_ms: coalesce, gitignore: false })?
     defer w.close()
     if w.attach(root).is_none() || w.count() == 0 {
         log("Cannot watch $root. Check directory permissions.")
@@ -135,21 +141,21 @@ pub fn main() -> u8 {
         if options.version { std.sys.Stdio.write_out("reblood $VERSION\n") ?? (); return 0 }
         if options.uninstalling {
             return try { uninstall_binary(options.yes)? } catch {
-                e => { log("卸载失败 ${e.path} ${e.kind.message()}"); 1 },
+                e => { log("Uninstall failed: ${e.path}: ${e.kind.message()}"); 1 },
             }
         }
         if options.updating {
             return try { update_binary()? } catch {
-                e => { log("更新失败 ${e.path} ${e.kind.message()}"); 1 },
+                e => { log("Update failed: ${e.path}: ${e.kind.message()}"); 1 },
             }
         }
         if options.init {
             let path = if options.config.is_empty() { DEFAULT_CONFIG } else { options.config.clone() }
             if (try init_config(path)) is .Err(e) {
-                log("无法创建 $path，已有文件不会被覆盖。${e.kind.message()}")
+                log("Cannot create $path. Existing files are never overwritten. ${e.kind.message()}")
                 return 1
             }
-            log("已生成 $path")
+            log("Created $path")
             return 0
         }
         if !load_config(mut options) { return 2 }

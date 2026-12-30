@@ -1,6 +1,6 @@
 Package {
     name: "reblood"
-    version: "0.1.2"
+    version: "0.1.3"
     toolchain: "0.0.26"
     ffi: Ffi { symbols: ["kill"] }
     entry: "reblood.main"

@@ -106,3 +106,64 @@ test "uninstall accepts only confirmation flags and no target path" {
     assert parse(["uninstall", "--test"]).is_none()
     assert parse(["--yes"]).is_none()
 }
+
+test "continuous saves are capped by max debounce wait" {
+    let s = Schedule { pending: false, delay: 200000000 }
+    for step in 0..25 {
+        update(mut s, step * 100000000)
+    }
+    assert !ready(s, 1999999999)
+    assert ready(s, 2000000000)
+}
+
+test "scan skips gitignored files and directories" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("scan-ignore")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        std.sys.Fs.make_dir_all("$root/ignored_dir")?
+        std.sys.Fs.make_dir_all("$root/src")?
+        std.sys.write_text("$root/.gitignore", "ignored_dir/\nskip.blood\n")?
+        std.sys.write_text("$root/ignored_dir/a.blood", "namespace a\n")?
+        std.sys.write_text("$root/skip.blood", "namespace a\n")?
+        std.sys.write_text("$root/src/keep.blood", "namespace a\n")?
+        let user = exclusions(patterns(Options {}))
+        let names = Set.new<str>()
+        assert scan(mut names, root, "", user, Options {})
+        assert names.contains("src/keep.blood")
+        assert !names.contains("skip.blood")
+        assert !names.contains("ignored_dir/a.blood")
+    }
+}
+
+test "filter cache invalidates on gitignore edit and tracks parent dirs on delete" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("filter-cache")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        std.sys.Fs.make_dir_all("$root/sub/nested")?
+        std.sys.write_text("$root/.gitignore", "sub/*.blood\n")?
+        std.sys.write_text("$root/sub/.gitignore", "!keep.blood\n")?
+        std.sys.write_text("$root/sub/keep.blood", "namespace a\n")?
+        std.sys.write_text("$root/sub/nested/deep.blood", "namespace a\n")?
+        let user = exclusions(patterns(Options {}))
+        let cache = new_filter_cache()
+        let names = Set.new<str>()
+        assert scan_cached(mut cache, mut names, root, "", user, Options {})
+        assert names.contains("sub/keep.blood")
+        assert names.contains("sub/nested/deep.blood")
+        assert cache.dirs.contains("sub")
+        assert cache.dirs.contains("sub/nested")
+        // Editing sub/.gitignore invalidates only the cached rule for sub.
+        std.sys.write_text("$root/sub/.gitignore", "!*.blood\n")?
+        assert !affected_cached(mut cache, mut names, root, "sub/.gitignore", user, Options {}, .Update)
+        assert included_cached(mut cache, "sub/no.blood", root, user, Options {})
+        // Deleting a tracked file removes it cleanly via fast path.
+        assert affected_cached(mut cache, mut names, root, "sub/keep.blood", user, Options {}, .Delete)
+        assert !names.contains("sub/keep.blood")
+        // Deleting a directory removes nested tracked files and clears stale dir cache.
+        assert affected_cached(mut cache, mut names, root, "sub/nested", user, Options {}, .Delete)
+        assert !names.contains("sub/nested/deep.blood")
+        assert !cache.dirs.contains("sub/nested")
+    }
+}

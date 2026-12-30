@@ -1,17 +1,25 @@
 namespace reblood
 
+priv const MAX_DEBOUNCE_NS: u64 = 2000000000
+
 @derive(Copy)
 priv struct Schedule {
     pending: bool = true,
     due: u64 = 0,
+    max_due: u64 = 0,
     delay: u64 = 200000000,
     switching: bool = false,
     deadline: u64 = 0,
 }
 
 priv fn update(mut state: Schedule, now: u64) {
+    if !state.pending {
+        let cap = if state.delay > MAX_DEBOUNCE_NS { state.delay } else { MAX_DEBOUNCE_NS }
+        state.max_due = now.saturating_add(cap)
+    }
     state.pending = true
-    state.due = now.saturating_add(state.delay)
+    let next_due = now.saturating_add(state.delay)
+    state.due = if next_due < state.max_due { next_due } else { state.max_due }
 }
 
 priv fn ready(state: Schedule, now: u64) -> bool {
@@ -22,15 +30,16 @@ priv fn lock_text() -> str needs { std.sys.Fs } {
     std.sys.Fs.read_text("package.lock") ?? ""
 }
 
-priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut names: Set<str>, options: Options, user: walk.Ignore, root: str, wait_ms: u64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Stdio } fails { std.sys.IoError } {
-    let events: Vec<watch.Event> = []
+priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cache: FilterCache, mut names: Set<str>, mut events: Vec<watch.Event>, mut overflows: Vec<watch.Overflow>, options: Options, user: walk.Ignore, root: str, root_prefix: str, wait_ms: u64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Stdio } fails { std.sys.IoError } {
+    events.clear()
     let _ = w.next_batch(mut events, wait_ms)?
-    let overflows: Vec<watch.Overflow> = []
+    overflows.clear()
     if w.take_overflow(mut overflows) > 0 {
         log("Watch overflow. Rescanning and scheduling a fresh run.")
         let _ = w.rescan()
+        clear_filter_cache(mut cache)
         names = Set.new()
-        let _ = scan(mut names, root, "", user, options)
+        let _ = scan_cached(mut cache, mut names, root, "", user, options)
         if !std.sys.Fs.exists(root)? { fail std.sys.io(.NotFound, root) }
         update(mut state, std.sys.Clock.now())
     }
@@ -39,9 +48,9 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut name
         fail std.sys.io(.Invalid, root)
     }
     for event in events {
-        if !event.path.starts_with("$root/") { continue }
-        let rel = event.path[root.len() + 1..event.path.len()].clone()
-        if !affected(mut names, root, rel, user, options, event.kind) { continue }
+        if event.path.len() <= root_prefix.len() || !event.path.starts_with(root_prefix) { continue }
+        let rel = event.path[root_prefix.len()..event.path.len()].clone()
+        if !affected_cached(mut cache, mut names, root, rel, user, options, event.kind) { continue }
         if rel == "package.lock" {
             let latest = lock_text()
             if latest == lock { continue }

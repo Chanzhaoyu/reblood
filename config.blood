@@ -89,10 +89,10 @@ priv fn load_config(mut o: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } 
     let source = try { std.sys.Fs.read_text(path)? } catch {
         std.sys.IoError { kind: .NotFound, .. } => {
             if o.config.is_empty() { return true }
-            log("找不到配置文件 $path")
+            log("Config file not found: $path")
             return false
         },
-        _ => { log("无法读取配置文件 $path，请检查权限和 UTF-8 编码"); return false },
+        _ => { log("Cannot read config file $path. Check permissions and UTF-8 encoding."); return false },
     }
     let doc = try { toml.parse(source)? } catch {
         e => { log("$path:${e.line}:${e.col} ${e.msg}"); return false },
@@ -103,17 +103,17 @@ priv fn load_config(mut o: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } 
         let name = setting.key
         if setting.value is .Table { entries: fields } {
             if name != "build" && name != "watch" && name != "log" {
-                log("$path 中的配置分组无效 $name")
+                log("Invalid config section in $path: $name")
                 return false
             }
             for field in fields {
                 if section(field.key) != name || !seen.insert(field.key.clone()) || !apply_setting(mut o, field.key, field.value) {
-                    log("$path 中的配置项重复或无效 $name.${field.key}")
+                    log("Duplicate or invalid config key in $path: $name.${field.key}")
                     return false
                 }
             }
         } else if !seen.insert(name.clone()) || !apply_setting(mut o, name, setting.value) {
-            log("$path 中的配置项重复或无效 $name")
+            log("Duplicate or invalid config key in $path: $name")
             return false
         }
     }

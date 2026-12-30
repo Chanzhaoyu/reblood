@@ -166,7 +166,7 @@ reject 'curl: (18)' "${installer[@]}"
 unlink "$tmp/www/truncate"
 reject 'Pinned SHA-256 mismatch' "${installer[@]}" --sha256 "$(printf '%064d' 0)"
 printf 'corruption' >>"$site/$archive"
-reject 'SHA-256 校验失败' "$tool" update
+reject 'SHA-256 verification failed' "$tool" update
 reject 'Archive SHA-256 mismatch' "${installer[@]}"
 cp "$assets/$archive" "$site/$archive"
 cat "$assets/SHA256SUMS.txt" >>"$site/SHA256SUMS.txt"
@@ -180,7 +180,7 @@ mv "$site/$archive" "$tmp/good.tar.gz"
 reject '404' "${installer[@]}"
 (cd "$tmp/old" && COPYFILE_DISABLE=1 tar -czf "$site/$archive" reblood)
 (cd "$site" && sha256 "$archive" >SHA256SUMS.txt)
-reject '程序版本校验失败' "$tool" update
+reject 'Binary version verification failed' "$tool" update
 reject 'Unexpected binary version' "${installer[@]}"
 mv "$tmp/good.tar.gz" "$site/$archive"
 cp "$assets/SHA256SUMS.txt" "$site/SHA256SUMS.txt"

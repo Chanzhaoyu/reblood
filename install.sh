@@ -3,7 +3,7 @@
 set -eu
 die() { printf 'reblood: %s\n' "$*" >&2; exit 1; }
 usage() {
-    echo '用法 sh install.sh --source [--project | --dir DIR]'
+    echo 'Usage: sh install.sh --source [--project | --dir DIR]'
     echo '     sh install.sh [--version X.Y.Z] [--repo OWNER/REPO] [--project | --dir DIR] [--sha256 HASH]'
 }
 release_version=
@@ -16,14 +16,14 @@ source_dir=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --source) source_dir=$(cd "$(dirname "$0")" && pwd -P); shift ;;
-        --project) [ -z "$dest" ] || die '只能指定一个安装目录'; dest=./bin; shift ;;
+        --project) [ -z "$dest" ] || die 'Only one install directory can be specified'; dest=./bin; shift ;;
         --help) usage; exit 0 ;;
         --version|--dir|--repo|--sha256)
             [ "$#" -ge 2 ] && [ -n "$2" ] || die "Missing value for $1"
             case "$2" in -*) die "Missing value for $1" ;; esac
             case "$1" in
                 --version) version=${2#v}; [ -n "$version" ] || die "Invalid version" ;;
-                --dir) [ -z "$dest" ] || die '只能指定一个安装目录'; dest=$2 ;;
+                --dir) [ -z "$dest" ] || die 'Only one install directory can be specified'; dest=$2 ;;
                 --repo) repo=$2 ;;
                 --sha256) pin=$2 ;;
             esac
@@ -32,7 +32,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 if [ -n "$source_dir" ]; then
-    [ -z "$version$repo$pin" ] || die '--source 不能与下载参数一起使用'
+    [ -z "$version$repo$pin" ] || die '--source cannot be used with download options'
     version=$(awk -F'"' '/^[[:space:]]*version:/ {print $2}' "$source_dir/package.blood")
 fi
 # Packaging pins this fallback to the release containing this installer.
