@@ -4,7 +4,7 @@ Release binaries support macOS 15+ on Apple Silicon and Linux on arm64 or x86_64
 
 ## Homebrew
 
-首次安装时，将现有 GitHub 仓库添加为工作室的 `chanzhaoyu/renora`。已通过旧 tap 安装的用户可直接升级，无需再次添加。
+首次安装必须带仓库 URL，因为目前没有独立的 `homebrew-renora` 仓库；直接运行 `brew install` 会因找不到 `homebrew-renora` 而失败。已通过旧 tap 安装的用户可直接升级，无需再次添加。
 
 ```sh
 brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git

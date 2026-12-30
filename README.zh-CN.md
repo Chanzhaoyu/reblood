@@ -23,22 +23,20 @@
 
 ### Homebrew
 
-首次安装先添加 Renora 的 tap。
-
-```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
-```
+首次安装必须带仓库 URL，因为目前没有独立的 `homebrew-renora` 仓库。
 
 **macOS** · Apple Silicon
 
 ```sh
-brew install --cask chanzhaoyu/renora/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
+  brew install --cask chanzhaoyu/renora/reblood
 ```
 
 **Linux** · Homebrew 需要 GCC，Ubuntu 可先安装 `build-essential`。
 
 ```sh
-brew install --formula chanzhaoyu/renora/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
+  brew install --formula chanzhaoyu/renora/reblood
 ```
 
 ### Shell

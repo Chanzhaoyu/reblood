@@ -23,22 +23,20 @@ Prebuilt binaries support macOS 15+ on Apple Silicon and Linux on x86_64 or arm6
 
 ### Homebrew
 
-Add the Renora tap once.
-
-```sh
-brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
-```
+First-time installs must specify the repository URL because there is no separate `homebrew-renora` repo.
 
 **macOS** · Apple Silicon
 
 ```sh
-brew install --cask chanzhaoyu/renora/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
+  brew install --cask chanzhaoyu/renora/reblood
 ```
 
 **Linux** · Homebrew needs GCC. On Ubuntu, install `build-essential` first.
 
 ```sh
-brew install --formula chanzhaoyu/renora/reblood
+brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git && \
+  brew install --formula chanzhaoyu/renora/reblood
 ```
 
 ### Shell
