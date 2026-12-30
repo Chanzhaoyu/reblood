@@ -6,16 +6,7 @@
 
 ## 安装
 
-在 ReBlood 源码目录执行。需要 Blood 0.0.26 和 Clang 16+，支持 macOS 15+ arm64、Linux arm64 和 x86_64。
-
-```sh
-sh install.sh --source
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-[源码安装与卸载](docs/install.md) · [GitHub Releases](https://github.com/Chanzhaoyu/reblood/releases)
-
-可直接下载对应平台的压缩包，或任选以下方式安装。
+支持 macOS 15+ arm64、Linux arm64 和 x86_64。可从 [GitHub Releases](https://github.com/Chanzhaoyu/reblood/releases/latest) 下载压缩包，或选择以下一种安装方式。运行应用需要在 PATH 中提供 `blood`。
 
 ### Shell · `~/.local/bin`
 
@@ -33,6 +24,8 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ### Homebrew
 
+Linux 上 Homebrew 需要 GCC。Ubuntu 可先安装 `build-essential`。
+
 ```sh
 brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
 if [ "$(uname -s)" = Darwin ]; then
@@ -40,6 +33,15 @@ if [ "$(uname -s)" = Darwin ]; then
 else
   brew install --formula chanzhaoyu/reblood/reblood
 fi
+```
+
+### [源码安装](docs/install.md)
+
+在 ReBlood 源码目录执行。需要 Blood 0.0.26 和 Clang 16+。
+
+```sh
+sh install.sh --source
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## 快速开始

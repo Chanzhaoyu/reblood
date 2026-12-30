@@ -6,16 +6,7 @@ Live reload for [Blood](https://blood-lang.org/). Save to rebuild. If compilatio
 
 ## Install
 
-From a ReBlood checkout, with Blood 0.0.26 and Clang 16+ on macOS 15+ arm64 or Linux arm64/x86_64:
-
-```sh
-sh install.sh --source
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-[Source install and uninstall](docs/install.md) · [GitHub Releases](https://github.com/Chanzhaoyu/reblood/releases)
-
-Download the archive for your platform or choose one of these methods.
+Download a [release archive](https://github.com/Chanzhaoyu/reblood/releases/latest) for macOS 15+ arm64 or Linux arm64/x86_64, or choose one method below. Running your app requires `blood` on PATH.
 
 ### Shell · `~/.local/bin`
 
@@ -33,6 +24,8 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ### Homebrew
 
+Homebrew on Linux needs GCC. On Ubuntu, install `build-essential` first.
+
 ```sh
 brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
 if [ "$(uname -s)" = Darwin ]; then
@@ -40,6 +33,15 @@ if [ "$(uname -s)" = Darwin ]; then
 else
   brew install --formula chanzhaoyu/reblood/reblood
 fi
+```
+
+### [From source](docs/install.md)
+
+Run in a ReBlood checkout with Blood 0.0.26 and Clang 16+.
+
+```sh
+sh install.sh --source
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Quick start
