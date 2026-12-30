@@ -1,11 +1,24 @@
 # 发布 ReBlood
 
-[发布工作流](../../.github/workflows/release.yml) 仅在推送 `vX.Y.Z` 标签时触发，单次运行完成验证、打包、汇总与公开发布。
+**推送 `vX.Y.Z` 标签即可触发自动打包和公开发布。** 具体命令见[发布清单](CHECKLIST.md)。单独推送 `main` 只会运行常规 CI。
 
-1. 确认 `package.blood` 和 `main.blood` 中的 `VERSION` 相同，然后推送对应的 `vX.Y.Z` 标签。
-2. CI 在三个原生平台（macOS arm64、Linux arm64、Linux x86_64）运行测试、构建并执行安装演练，生成六个附件：`reblood-<version>-<host>.tar.gz`（三份）、绑定当前版本的 `install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。
-3. 所有平台构建并校验通过后，自动创建 GitHub Release 并同步 `Chanzhaoyu/homebrew-tap`。
+[发布工作流](../../.github/workflows/release.yml) 监听 `v*` 标签。[打包脚本](../../scripts/package.sh) 只接受 `vX.Y.Z` 格式的稳定版标签，版本号必须与 `package.blood` 的 `version` 和编译出的 `reblood --version` 一致。
 
-发布任务使用 `contents: write` 创建 GitHub Release。若它是最新版，且仓库 Secrets 中已配置 `HOMEBREW_TAP_TOKEN`（对 `Chanzhaoyu/homebrew-tap` 有 `Contents: Read and write` 权限），工作流还会自动把 Linux Formula 和 macOS Cask 推送到 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 的 `Formula/reblood.rb` 和 `Casks/reblood.rb`。配方中的三组 SHA-256 均来自本次归档。安装命令见[安装说明](../install.md)。
+## 一次运行完成发布
 
-如果未配置 `HOMEBREW_TAP_TOKEN` 或推送失败，Release 仍会公开。请从该 Release 下载 `reblood.rb` 和 `SHA256SUMS.txt`，校验后用 `sh scripts/homebrew-cask.sh reblood.rb > Casks/reblood.rb` 生成 Cask，手动提交到 `Chanzhaoyu/homebrew-tap`，无需重复发布。首次发布后应在干净环境验证 README 中的安装命令。
+| 任务 | 执行内容 |
+| --- | --- |
+| `package` | 在 `macos-arm64`、`linux-x86_64` 和 `linux-arm64` 三个平台分别执行 `scripts/check.sh`，构建原生归档，并用 `tests/install.sh` 验证本次生成的包。 |
+| `assemble` | 校验三个归档的内容和安装脚本，生成 Homebrew Formula 与统一的 SHA-256 校验清单。 |
+| `publish` | 下载本次运行的汇总产物，复核 SHA-256 和 Formula 的 Ruby 语法，自动生成发布说明并创建公开的 GitHub Release。 |
+
+`publish` 使用 `contents: write` 权限上传六个附件，包括三个 `reblood-<version>-<host>.tar.gz`、固定到该版本的 `install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。Actions 中的 `reblood-vX.Y.Z-candidates` 是传给 `publish` 的中间产物，无需手动确认或再次触发工作流。
+
+## Homebrew 同步
+
+创建 Release 后，`publish` 会检查该标签是否为 GitHub 的最新版（`releases/latest`）。仅当它是最新版且已配置仓库密钥 `HOMEBREW_TAP_TOKEN` 时，工作流才会向独立仓库 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 推送以下文件。令牌需要该仓库的 `Contents: Read and write` 权限。
+
+- `Formula/reblood.rb` 使用发布附件中的 Formula，供 Linux 安装。
+- `Casks/reblood.rb` 由 [homebrew-cask.sh](../../scripts/homebrew-cask.sh) 根据同一份 Formula 生成，供 macOS 安装。
+
+缺少令牌时，工作流会发出警告并跳过同步。若推送失败，已创建的 Release 仍然公开。此时按[发布清单](CHECKLIST.md)补同步 tap 即可。用户安装命令见[安装说明](../install.md)。
