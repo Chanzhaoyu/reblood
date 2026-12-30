@@ -1,0 +1,93 @@
+namespace reblood
+
+priv const RELEASES: str = "https://github.com/Chanzhaoyu/reblood/releases"
+
+priv fn version_parts(value: str) -> Option<Vec<u64>> {
+    let parts = value.split(".")
+    if parts.len() != 3 { return .None }
+    let numbers: Vec<u64> = []
+    for part in parts {
+        let n = std.num.parse_u64(part) ?? return .None
+        if "$n" != part { return .None }
+        numbers.push(n)
+    }
+    .Some(numbers)
+}
+
+priv fn newer(latest: str, current: str) -> Option<bool> {
+    let .Some(a) = version_parts(latest) else { return .None }
+    let .Some(b) = version_parts(current) else { return .None }
+    for i in 0..3 {
+        if a[i] != b[i] { return .Some(a[i] > b[i]) }
+    }
+    .Some(false)
+}
+
+priv fn execute(argv: Vec<str>) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.argv_command(argv)
+    cmd.stderr = .Inherit
+    cmd.stdout = .Capture
+    cmd.timeout_ns = 120000000000
+    let result = std.sys.Process.run_status(cmd)?
+    if !(result.status is .Code(0)) { fail std.sys.io(.Invalid, argv[0]) }
+    result.stdout.trim().clone()
+}
+
+priv fn download(url: str, path: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    let _ = execute(["curl", "-q", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--max-time", "110", "-o", path.clone(), url.clone()])?
+}
+
+priv fn update_binary() -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let target = std.sys.Fs.resolve(std.sys.Process.self_path()?)?
+    if target.contains("/Cellar/reblood/") || target.contains("/Caskroom/reblood/") {
+        let kind = if target.contains("/Caskroom/") { "--cask" } else { "--formula" }
+        let cmd = std.sys.argv_command(["brew", "upgrade", kind, "reblood"])
+        cmd.stdout = .Inherit
+        cmd.stderr = .Inherit
+        if std.sys.Process.run_status(cmd)?.status is .Code(0) { return 0 }
+        return 1
+    }
+    let os = execute(["uname", "-s"])?
+    let arch = execute(["uname", "-m"])?
+    let host = match "$os-$arch" {
+        "Darwin-arm64" => "macos-arm64",
+        "Linux-x86_64" => "linux-x86_64",
+        "Linux-arm64" | "Linux-aarch64" => "linux-arm64",
+        _ => { log("暂不支持此平台 $os $arch"); return 1 },
+    }
+    let manifest = execute(["curl", "-q", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--max-time", "30", "--max-filesize", "65536", "$RELEASES/latest/download/SHA256SUMS.txt"])?
+    let suffix = "-$host.tar.gz"
+    let latest = ""
+    let hash = ""
+    for line in manifest.split("\n") {
+        if !line.ends_with(suffix) { continue }
+        let fields = line.split("  reblood-")
+        if !latest.is_empty() || fields.len() != 2 || fields[0].len() != 64 || fields[1].len() <= suffix.len() {
+            log("发布校验清单无效")
+            return 1
+        }
+        hash = fields[0].clone()
+        latest = fields[1][0..fields[1].len() - suffix.len()].clone()
+    }
+    let .Some(upgrade) = newer(latest, VERSION) else { log("未找到有效的 $host 发布版本"); return 1 }
+    if !upgrade { log("当前版本 $VERSION 无需更新"); return 0 }
+    let .Ok(parent) = try std.path.parent(target) else { return 1 }
+    let tmp = std.r#test.TempDir.new_in(parent, "reblood-update")?
+    defer tmp.close() ?? ()
+    let path = tmp.path()
+    let archive = "$path/archive.tar.gz"
+    download("$RELEASES/download/v$latest/reblood-$latest$suffix", archive)?
+    let digest = if std.sys.which("sha256sum", .BinaryOnly).is_some() {
+        execute(["sha256sum", archive.clone()])?
+    } else { execute(["shasum", "-a", "256", archive.clone()])? }
+    if !digest.starts_with("$hash ") { log("SHA-256 校验失败，保留当前版本"); return 1 }
+    let _ = execute(["tar", "-xzf", archive, "-C", path.clone(), "reblood"])?
+    let candidate = "$path/reblood"
+    if !(std.sys.Fs.stat(candidate)?.kind is .File) || execute([candidate.clone(), "--version"])? != "reblood $latest" {
+        log("程序版本校验失败，保留当前版本")
+        return 1
+    }
+    std.sys.Fs.rename(candidate, target)?
+    log("已更新 ReBlood $VERSION → $latest")
+    0
+}

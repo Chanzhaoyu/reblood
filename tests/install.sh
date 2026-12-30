@@ -77,9 +77,32 @@ for _ in {1..100}; do
 done
 port=$(cat "$tmp/port")
 [[ $port =~ ^[0-9]+$ ]]
+# Redirect only the documented GitHub release URLs to the loopback fixture.
+export REAL_CURL=$(command -v curl) FIXTURE_PORT="$port" FIXTURE_VERSION="$version"
+mkdir "$tmp/download"
+cat >"$tmp/download/curl" <<'SH'
+#!/bin/bash
+set -eu
+url=
+output=(-o -)
+while (( $# )); do
+    case "$1" in
+        -o) output=(-o "$2"); shift ;;
+        https://github.com/Chanzhaoyu/reblood/releases/latest/download/SHA256SUMS.txt)
+            url=/v$FIXTURE_VERSION/SHA256SUMS.txt ;;
+        https://github.com/Chanzhaoyu/reblood/releases/download/v"$FIXTURE_VERSION"/*)
+            url=/v$FIXTURE_VERSION/${1##*/} ;;
+    esac
+    shift
+done
+[[ -n $url ]] || exit 2
+exec "$REAL_CURL" -q --noproxy '*' --max-time 15 -fsS "http://127.0.0.1:$FIXTURE_PORT$url" "${output[@]}"
+SH
+chmod +x "$tmp/download/curl"
+export PATH="$tmp/download:$PATH"
 dest="$tmp/安装 目录"
 tool="$dest/reblood"
-installer=(sh "$assets/install.sh" --local-port "$port" --dir "$dest" --version "$version")
+installer=(sh "$assets/install.sh" --dir "$dest" --version "$version")
 reject() {
     local reason=$1
     shift
@@ -88,20 +111,43 @@ reject() {
     cmp "$tool" "$tmp/old/reblood"
     [[ -x $tool && -z $(find "$dest" -name '.reblood-install.*') ]]
 }
-(cd "$tmp/project" && sh -s -- --local-port "$port" --project <"$assets/install.sh")
+(cd "$tmp/project" && sh -s -- --project <"$assets/install.sh")
 tar -xOzf "$site/$archive" reblood | cmp - "$tmp/project/bin/reblood"
-HOME="$tmp/home" sh -s -- --local-port "$port" <"$assets/install.sh"
+HOME="$tmp/home" sh -s -- <"$assets/install.sh"
 [[ $("$tmp/home/.local/bin/reblood" --version) == "reblood $version" ]]
 unlink "$tmp/home/.local/bin/reblood"
 [[ ! -e $tmp/home/.local/bin/reblood ]]
 echo 'PASS: fresh install and uninstall'
 mkdir -p "$dest"
 cp "$tmp/old/reblood" "$tool"
+# A package manager owns these files. Updates must go through it.
+cat >"$tmp/download/brew" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >"$BREW_LOG"
+SH
+chmod +x "$tmp/download/brew"
+for kind in Cellar Caskroom; do
+    managed="$tmp/$kind/reblood/0.0.0"
+    mkdir -p "$managed"
+    cp "$tmp/old/reblood" "$managed/reblood"
+    BREW_LOG="$tmp/brew.log" "$managed/reblood" update
+    flag=--formula
+    if [[ $kind == Caskroom ]]; then flag=--cask; fi
+    grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
+    cmp "$managed/reblood" "$tmp/old/reblood"
+done
+# Run the update from outside its installation directory, through a symlink.
+ln -s "$tool" "$tmp/link"
+"$tmp/link" update
+[[ -L "$tmp/link" && $("$tmp/link" --version) == "reblood $version" ]]
+"$tool" update
+cp "$tmp/old/reblood" "$tool"
 touch "$tmp/www/truncate"
 reject 'curl: (18)' "${installer[@]}"
 unlink "$tmp/www/truncate"
 reject 'Pinned SHA-256 mismatch' "${installer[@]}" --sha256 "$(printf '%064d' 0)"
 printf 'corruption' >>"$site/$archive"
+reject 'SHA-256 校验失败' "$tool" update
 reject 'Archive SHA-256 mismatch' "${installer[@]}"
 cp "$assets/$archive" "$site/$archive"
 cat "$assets/SHA256SUMS.txt" >>"$site/SHA256SUMS.txt"
@@ -115,6 +161,7 @@ mv "$site/$archive" "$tmp/good.tar.gz"
 reject '404' "${installer[@]}"
 (cd "$tmp/old" && COPYFILE_DISABLE=1 tar -czf "$site/$archive" reblood)
 (cd "$site" && sha256 "$archive" >SHA256SUMS.txt)
+reject '程序版本校验失败' "$tool" update
 reject 'Unexpected binary version' "${installer[@]}"
 mv "$tmp/good.tar.gz" "$site/$archive"
 cp "$assets/SHA256SUMS.txt" "$site/SHA256SUMS.txt"
@@ -134,7 +181,7 @@ echo 'PASS: all failures kept the old executable'
 tar -xOzf "$site/$archive" reblood | cmp - "$tool"
 [[ -z $(find "$dest" -name '.reblood-install.*') ]]
 echo 'PASS: verified upgrade and byte-for-byte match'
-bash prototypes/run.sh "$tool"
+PATH=${PATH#*:} bash tests/http.sh "$tool"
 unlink "$tool"
 [[ ! -e $tool ]]
 echo 'PASS: HTTP reload through the installed binary and final uninstall'

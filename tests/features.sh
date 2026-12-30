@@ -1,8 +1,9 @@
 #!/bin/bash
 source "$(dirname "$0")/harness.sh" "$@"
+version=$(awk -F'"' '/^[[:space:]]*version:/ {print $2}' package.blood)
 cd "$tmp"
 "$cli" --help | grep -q -- '--ignore'
-"$cli" --version | grep -q '^reblood 0.1.0'
+[[ $("$cli" --version) == "reblood $version" ]]
 reject() {
     local rc=0
     "$cli" "$@" >out 2>&1 || rc=$?

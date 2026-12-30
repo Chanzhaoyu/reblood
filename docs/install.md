@@ -1,61 +1,59 @@
 # Install ReBlood / 安装 ReBlood
 
-Blood 0.0.26 的 `blood pkg add` 用于引入库依赖。安装 ReBlood 只需一个可执行文件，无需修改应用的 `package.blood`。支持 macOS arm64、Linux arm64 和 Linux x86_64。
-
-## Source / 源码
-
-Install [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and Clang 16+. Keep the checkout outside the app. Run these commands from your app directory, choosing one install mode.
-
-先准备 Blood 0.0.26 和 Clang 16+。在应用目录运行以下命令，把源码放在应用目录之外。首次构建需要联网获取锁定的依赖。
-
-```sh
-git clone https://github.com/Chanzhaoyu/reblood.git "$HOME/reblood-src"
-```
-
-| Scope / 范围 | Command / 命令 | Executable / 程序 |
-| --- | --- | --- |
-| User / 当前用户 | `sh "$HOME/reblood-src/install.sh" --source` | `~/.local/bin/reblood` |
-| Project / 当前项目 | `sh "$HOME/reblood-src/install.sh" --source --project` | `./bin/reblood` |
-| Custom / 自定义 | `sh "$HOME/reblood-src/install.sh" --source --dir /usr/local/bin` | `/usr/local/bin/reblood` |
-
-Use a writable destination. For a user install, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile. To upgrade, update the checkout and repeat the command. To uninstall, remove the executable listed above.
-
-选择可写目录。用户级安装可将上面的 PATH 命令写入 shell 配置。更新源码后再次安装即可升级，卸载时删除对应的可执行文件。项目安装建议将 `/bin/reblood` 和 `/tmp/` 加到应用的 `.gitignore`。
+Release binaries support macOS 15+ on Apple Silicon and Linux on arm64 or x86_64. Run `uname -m` to check your architecture. ReBlood uses the Blood CLI on PATH.
 
 ## Homebrew
 
-仓库自身作为 tap，首次安装需要显式指定仓库地址。安装命令会自动识别平台。升级和卸载示例适用于 macOS，Linux 将 `--cask` 换成 `--formula`。
+首次安装时，将现有 GitHub 仓库添加为工作室的 `renora/tap`。已通过旧 tap 安装的用户可直接升级，无需再次添加。
 
 ```sh
-brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
-if [ "$(uname -s)" = Darwin ]; then
-  brew install --cask chanzhaoyu/reblood/reblood
-else
-  brew install --formula chanzhaoyu/reblood/reblood
-fi
+brew tap renora/tap https://github.com/Chanzhaoyu/reblood.git
 ```
 
-升级与卸载
+| Platform | Install | Update | Uninstall |
+| --- | --- | --- | --- |
+| macOS | `brew install --cask renora/tap/reblood` | `brew upgrade --cask reblood` | `brew uninstall --cask reblood` |
+| Linux | `brew install --formula renora/tap/reblood` | `brew upgrade --formula reblood` | `brew uninstall --formula reblood` |
+
+Linux Homebrew needs GCC. On Ubuntu, install `build-essential` first.
+
+## Project / 当前项目
+
+Run from the app directory. No changes to `package.blood` are needed.
 
 ```sh
-brew upgrade --cask chanzhaoyu/reblood/reblood
-brew uninstall --cask chanzhaoyu/reblood/reblood
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project
+./bin/reblood
 ```
 
-## Release archives / 发布包
+建议把 `/bin/reblood` 和 `/tmp/` 加到应用的 `.gitignore`。用户级安装省略 `-s -- --project`，默认路径为 `~/.local/bin/reblood`。卸载时删除对应的可执行文件。
 
-Install a specific release with `sh install.sh --version X.Y.Z`. Add `--project` or `--dir DIR` to change the destination and `--sha256 HASH` to pin the archive checksum.
+## Releases / 发布包
 
-脚本默认从 [Chanzhaoyu/reblood](https://github.com/Chanzhaoyu/reblood/releases) 下载匹配系统和架构的归档，验证 SHA-256 和程序版本后替换旧文件。维护者可查看[打包流程](release/README.md)。
-
-
-可从 [最新版本](https://github.com/Chanzhaoyu/reblood/releases/latest) 下载平台归档、`SHA256SUMS.txt` 和 `install.sh`。在空目录中校验并手动解压，以下以 macOS 15+ Apple Silicon 为例。Linux 可将平台名换成 `linux-arm64` 或 `linux-x86_64`，版本号须与下载的版本一致。
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.1:
 
 ```sh
-archive=reblood-0.1.0-macos-arm64.tar.gz
+archive=reblood-0.1.1-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version
 ```
 
-[README](../README.zh-CN.md) 中的一键命令使用最新版随附的安装脚本。也可先检查脚本再运行 `sh install.sh` 或 `sh install.sh --project`。脚本默认安装与其一起发布的版本，支持 `--version X.Y.Z` 和 `--dir DIR`。从源码仓库直接运行脚本时须指定 `--source` 或版本号。
+也可先下载并检查发布附件中的 `install.sh`。支持 `--version X.Y.Z`、`--dir DIR` 和 `--sha256 HASH`。
+
+## Source / 源码
+
+With Blood 0.0.26 and Clang 16+, run the following from a ReBlood checkout.
+
+```sh
+sh install.sh --source
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+在应用目录执行 `sh /path/to/reblood/install.sh --source --project` 可安装到当前项目。
+
+## Update / 更新
+
+`reblood update` updates the executable you run. It delegates Homebrew installs to `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
+
+项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。已发布的 v0.1.0 尚无此命令，请重新运行原安装脚本或用 Homebrew 升级。

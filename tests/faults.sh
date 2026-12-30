@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 cli=${1:-}
-[[ -n $cli ]] || { echo "Usage: bash prototypes/faults.sh /absolute/path/to/reblood" >&2; exit 2; }
+[[ -n $cli ]] || { echo "Usage: bash tests/faults.sh /absolute/path/to/reblood" >&2; exit 2; }
 [[ $cli == /* && -x $cli ]] || { echo "Candidate must be an absolute executable path" >&2; exit 2; }
 [[ $(uname -s) == Linux ]] || { echo "Fault injection requires Linux" >&2; exit 2; }
 for tool in blood curl clang perl ps; do

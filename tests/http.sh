@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 root=$PWD
-cli=${1:-}
+cli=${1:-$root/../reblood}
 tmp=$(mktemp -d)
 log=$tmp/log
 touch "$log"
@@ -58,11 +58,7 @@ verify() {
 edit() { sed "s/\"A\"/\"$1\"/" "$root/fixture/version.blood" >next; mv next version.blood; }
 start() {
     set -m
-    if [[ -n $cli ]]; then
-        TMPDIR="$tmp" "$cli" >>"$log" 2>&1 &
-    else
-        "$tmp/probe" "$tmp" "$port" >>"$log" 2>&1 &
-    fi
+    TMPDIR="$tmp" "$cli" >>"$log" 2>&1 &
     monitor=$!
     set +m
 }
@@ -72,21 +68,18 @@ finish() {
     wait "$monitor"
     monitor=
     for g in $(groups); do until_ok empty_group "$g"; done
-    if [[ -n $cli ]]; then [[ -z $(find "$tmp" -name ".reblood.blood-tmp-*") ]]; fi
+    [[ -z $(find "$tmp" -name ".reblood.blood-tmp-*") ]]
     if grep -q "^Cannot confirm exit" "$log"; then return 1; fi
     echo "Clean exit $1"
 }
-if [[ -z $cli ]]; then (cd probe && blood build --dev -o "$tmp/probe"); fi
 cp -R fixture "$tmp/app"
 cd "$tmp/app"
 port=$((30000+RANDOM%25000))
-if [[ -n $cli ]]; then
-    sed "s/let args = std.os.args()/let args = std.os.args(); if args.len() == 0 { args.push(\"$port\") }/" main.blood >main.tmp
-    mv main.tmp main.blood
-fi
+sed "s/let args = std.os.args()/let args = std.os.args(); if args.len() == 0 { args.push(\"$port\") }/" main.blood >main.tmp
+mv main.tmp main.blood
 start
 verify A
-if [[ ${2:-} == --stress && -n $cli ]]; then
+if [[ ${2:-} == --stress ]]; then
     sample() {
         local rss files fds
         rss=$(ps -o rss= -p "$monitor" | tr -d ' ')
@@ -124,7 +117,6 @@ until_ok empty_group "$b"
 c=$pid
 mkdir -p new/sub
 echo 'namespace demo' >new/sub/extra.blood
-if [[ -z $cli ]]; then until_ok grep -q "^change .*extra.blood" "$log"; fi
 until_ok grep -q "^force $c" "$log"
 until_ok empty_group "$c"
 verify C

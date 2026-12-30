@@ -1,6 +1,6 @@
 #!/bin/bash
 source "$(dirname "$0")/harness.sh" "$@"
-cp -R prototypes/fixture "$tmp/app"
+cp -R tests/fixture "$tmp/app"
 cd "$tmp/app"
 port=$((30000+RANDOM%25000))
 empty_group() { ! kill -0 -- "-$1" 2>/dev/null; }

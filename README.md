@@ -1,86 +1,58 @@
 # ReBlood
 
-[简体中文](README.zh-CN.md) · [Demo](docs/assets/demo.gif) · [MIT](LICENSE)
-
 Live reload for [Blood](https://blood-lang.org/). Save to rebuild. If compilation fails, the current app keeps running.
+
+[简体中文](README.zh-CN.md) · [Demo](docs/assets/demo.gif) · [Releases](https://github.com/Chanzhaoyu/reblood/releases/latest)
 
 ## Install
 
-Download a [release archive](https://github.com/Chanzhaoyu/reblood/releases/latest) for macOS 15+ arm64 or Linux arm64/x86_64, or choose one method below. Running your app requires `blood` on PATH.
+### macOS · Apple Silicon, macOS 15+
 
-### Shell · `~/.local/bin`
+```sh
+brew tap renora/tap https://github.com/Chanzhaoyu/reblood.git
+brew install --cask renora/tap/reblood
+```
+
+Intel Macs have no prebuilt package.
+
+### Linux · x86_64 and arm64
 
 ```sh
 curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-### Project · `./bin`
-
-```sh
-curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project
-./bin/reblood
-```
-
-### Homebrew
-
-Homebrew on Linux needs GCC. On Ubuntu, install `build-essential` first.
-
-```sh
-brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
-if [ "$(uname -s)" = Darwin ]; then
-  brew install --cask chanzhaoyu/reblood/reblood
-else
-  brew install --formula chanzhaoyu/reblood/reblood
-fi
-```
-
-### [From source](docs/install.md)
-
-Run in a ReBlood checkout with Blood 0.0.26 and Clang 16+.
-
-```sh
-sh install.sh --source
-export PATH="$HOME/.local/bin:$PATH"
-```
+The script also works on supported Macs. [Project install, Linux Homebrew and source builds](docs/install.md)
 
 ## Quick start
 
-In the directory with `package.blood`, run:
+With `blood` on PATH, run this next to `package.blood` and save a source file. Press Ctrl-C to stop.
 
 ```sh
 reblood
 ```
 
-Press Ctrl-C to stop. ReBlood removes its session files under `./tmp/` and leaves Blood's shared cache alone.
-
 ```sh
-reblood --test
-reblood --entry demo.main -- --port 8080
-reblood --delay 300ms --ignore 'generated/**' --include-ext html
-reblood --help
+reblood --test                     # Run tests on save
+reblood -- --port 8080             # Pass arguments to your app
+reblood -c web.toml                # Load a specific config
 ```
 
 ## Configuration
 
-`reblood init` creates an optional `.reblood.toml`. For a web project:
+Run `reblood init` to create an optional `.reblood.toml`. To watch web assets, edit its `[watch]` section.
 
 ```toml
-tmp_dir = "tmp"
-
-[build]
-args = ["--port", "8080"]
-
 [watch]
 delay = "200ms"
 exclude_dir = ["node_modules", "dist"]
 include_ext = ["html", "css", "js"]
-ignore = ["generated/**"]
-
-[log]
-verbose = true
 ```
 
-ReBlood skips `node_modules` at any depth by default. Restart to apply edits. Use `reblood -c web.toml` for a different file.
+Restart to apply changes. [All settings](docs/usage.md)
 
-[All settings and watch rules](docs/usage.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+## Update
+
+Run `reblood update` or `./bin/reblood update` for a project install. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
