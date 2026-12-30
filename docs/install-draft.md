@@ -1,6 +1,8 @@
-# 远程安装草稿
+# 远程安装草稿（历史记录）
 
-**未发布，禁止直接照抄执行。** 以下是未来 README 的候选内容。OWNER、REPO、tap 名称尚未确定，本轮摘要只对应本地候选包。本机已验证三种原生归档、安装脚本、失败保留旧版和回环 HTTP 下载，未验证 GitHub 和 Homebrew 在线安装。当前可用方式见[从源码安装](../README.zh-CN.md#从源码安装)。
+当前安装方式见[安装说明](install.md)，发布步骤见[发布流程](release/README.md)。
+
+**未发布，禁止直接照抄执行。** 以下是未来 README 的候选内容。OWNER、REPO、tap 名称尚未确定，本轮摘要只对应本地候选包。本机已验证三种原生归档、安装脚本、失败保留旧版和回环 HTTP 下载，未验证 GitHub 和 Homebrew 在线安装。当前可用方式见[从源码安装](install.md)。
 
 ## GitHub Releases 候选步骤
 

@@ -8,7 +8,7 @@ version=$(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood)
 dir=$1
 [[ $dir == /* ]] || dir="$PWD/$dir"
 [[ -d $dir ]] || die 'Missing staging directory'
-[[ $(cat "$dir/install.sh") == "$(cat install.sh)" ]] || die 'Installer differs from the source tree'
+[[ $(cat "$dir/install.sh") == "$(sh scripts/release-installer.sh "$version")" ]] || die 'Installer differs from the source tree'
 files=()
 for host in macos-arm64 linux-x86_64 linux-arm64; do
   archive="reblood-$version-$host.tar.gz"
@@ -18,6 +18,7 @@ for host in macos-arm64 linux-x86_64 linux-arm64; do
   files+=("$archive")
 done
 files+=(install.sh)
+template="$PWD/docs/release/reblood.rb.in"
 cd "$dir"
 sums=$(mktemp ".SHA256SUMS.XXXXXXXX")
 trap 'rm -f "$sums"' EXIT
@@ -30,6 +31,16 @@ else
   for file in "${files[@]}"; do shasum -a 256 "$file" >>"$sums"; done
   mv "$sums" SHA256SUMS.txt
   shasum -a 256 -c SHA256SUMS.txt
+fi
+digest() {
+  awk -v file="reblood-$version-$1.tar.gz" '$2 == file { print $1 }' SHA256SUMS.txt
+}
+sed -e "s/@VERSION@/$version/g" \
+    -e "s/@MAC_ARM@/$(digest macos-arm64)/" \
+    -e "s/@LINUX_ARM@/$(digest linux-arm64)/" \
+    -e "s/@LINUX_INTEL@/$(digest linux-x86_64)/" "$template" >reblood.rb
+if command -v sha256sum >/dev/null; then sha256sum reblood.rb >>SHA256SUMS.txt
+else shasum -a 256 reblood.rb >>SHA256SUMS.txt
 fi
 chmod 644 SHA256SUMS.txt
 trap - EXIT

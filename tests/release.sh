@@ -8,7 +8,7 @@ version=$(awk -F'"' '/^[[:space:]]*version:/ {print $2}' package.blood)
 hosts=(macos-arm64 linux-x86_64 linux-arm64)
 make_dir() {
     mkdir -p "$1"
-    cp install.sh "$1/install.sh"
+    sh scripts/release-installer.sh "$version" >"$1/install.sh"
     for host in "${hosts[@]}"; do
         printf 'native %s binary\n' "$host" >"$tmp/reblood"
         chmod 755 "$tmp/reblood"
@@ -23,13 +23,16 @@ reject() {
 }
 make_dir "$tmp/good"
 bash scripts/assemble-release.sh "$tmp/good" >"$tmp/log"
-[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 5 ]]
+[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 6 ]]
 for host in "${hosts[@]}"; do
     archive=reblood-$version-$host.tar.gz
+    hash=$(awk -v file="$archive" '$2 == file { print $1 }' "$tmp/good/SHA256SUMS.txt")
+    grep -Fq "/v$version/$archive" "$tmp/good/reblood.rb"
+    grep -Fq "sha256 \"$hash\"" "$tmp/good/reblood.rb"
     [[ $(tar -tzf "$tmp/good/$archive" | LC_ALL=C sort | tr '\n' ' ') == 'LICENSE reblood ' ]]
     [[ $(grep -c "  $archive\$" "$tmp/good/SHA256SUMS.txt") == 1 ]]
 done
-[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 4 ]]
+[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 5 ]]
 echo 'PASS: three independent archives and relative combined checksums'
 
 cp -R "$tmp/good" "$tmp/missing"

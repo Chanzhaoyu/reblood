@@ -33,7 +33,7 @@ trap 'rm -rf "$tmp"' EXIT
 blood --frozen build --release -o "$tmp/reblood"
 [[ $("$tmp/reblood" --version) == "reblood $version" ]] || die 'Tag differs from executable version'
 cp LICENSE "$tmp/LICENSE"
-cp install.sh "$tmp/install.sh"
+sh scripts/release-installer.sh "$version" >"$tmp/install.sh"
 archive="reblood-$version-$host.tar.gz"
 (
   cd "$tmp"

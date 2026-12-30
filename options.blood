@@ -1,9 +1,21 @@
 namespace reblood
 
-priv const USAGE: str = "Usage: reblood [--entry package.main] [--delay 200ms] [--ignore GLOB]... [--verbose] [--no-color] [-- ARGS...]\n       reblood --test [--delay TIME] [--ignore GLOB]... [--verbose] [--no-color]"
-priv const HELP: str = "Watch the current Blood project. Press Ctrl-C to stop.\n  --entry NAME   Override the manifest entry\n  --delay TIME   Wait after the last change (integer ms or s; default 200ms)\n  --ignore GLOB  Skip a root-relative pattern, e.g. 'generated/**' (repeatable)\n  --test         Run blood test instead of building an application\n  --verbose      Show triggers and elapsed time\n  --no-color     Disable color for tool and compiler diagnostics\n  --help         Print help\n  --version      Print version"
+priv const USAGE: str = "用法 reblood [init] [-c FILE] [选项] [-- ARGS...]"
+priv const HELP: str = "在当前项目监听变化，按 Ctrl-C 停止。\n  init           生成 .reblood.toml，保留已有文件\n  -c, --config FILE  指定配置文件\n  --tmp-dir DIR  项目内的临时目录，默认 tmp\n  --entry NAME   指定程序入口\n  --delay TIME   保存后等待时间，如 200ms（默认）或 1s\n  --ignore GLOB  排除相对路径，可重复，如 'generated/**'\n  --include-ext EXT  额外监听文件扩展名，可重复，如 html\n  --test         运行 blood test\n  --verbose      输出触发原因和耗时\n  --no-color     关闭工具和编译器的彩色输出\n  --help         查看帮助\n  --version      查看版本"
+
+priv fn valid_glob(value: str) -> bool {
+    !value.is_empty() && !value.contains("\n") && !value.contains("\r") && value != "/"
+}
 
 priv struct Options {
+    config: str = "",
+    init: bool = false,
+    tmp_dir: str = "tmp",
+    tmp_set: bool = false,
+    dirs: Vec<str> = ["node_modules"],
+    extensions: Vec<str> = [],
+    delay_set: bool = false,
+    args_set: bool = false,
     entry: str = "",
     args: Vec<str> = [],
     ignores: Vec<str> = [],
@@ -35,10 +47,13 @@ priv fn duration(value: str) -> Option<u64> {
 priv fn parse(args: Vec<str>) -> Option<Options> {
     let o = Options {}
     let i: u64 = 0
+    if args.len() > 0 && args[0] == "init" { o.init = true; i = 1 }
     while i < args.len() {
         let key = args[i]
         i += 1
+        if o.init && key != "-c" && key != "--config" && key != "--help" { return .None }
         if key == "--" {
+            o.args_set = true
             if o.testing { return .None }
             o.args = args.slice(i, args.len())
             break
@@ -52,14 +67,25 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
             if i == args.len() || args[i].is_empty() || args[i].starts_with("-") { return .None }
             let value = args[i]
             i += 1
-            if key == "--entry" {
+            if key == "-c" || key == "--config" {
+                if !o.config.is_empty() { return .None }
+                o.config = value.clone()
+            } else if key == "--tmp-dir" {
+                if !safe_path(value) { return .None }
+                o.tmp_set = true
+                o.tmp_dir = value.clone()
+            } else if key == "--include-ext" {
+                if !safe_path(value) || value.contains("/") || value.starts_with(".") { return .None }
+                o.extensions.push(value.clone())
+            } else if key == "--entry" {
                 if !o.entry.is_empty() { return .None }
                 o.entry = value.clone()
             } else if key == "--delay" {
                 let .Some(ns) = duration(value) else { return .None }
+                o.delay_set = true
                 o.delay = ns
             } else if key == "--ignore" {
-                if value.contains("\n") || value == "/" { return .None }
+                if !valid_glob(value) { return .None }
                 o.ignores.push(value.clone())
             } else { return .None }
         }

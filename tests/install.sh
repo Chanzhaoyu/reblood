@@ -26,10 +26,15 @@ sha256() {
     else shasum -a 256 "$@"
     fi
 }
+root=$PWD
+mkdir "$tmp/project"
+(cd "$tmp/project" && sh "$root/install.sh" --source --project)
+[[ $("$tmp/project/bin/reblood" --version) == "reblood $version" ]]
+[[ ! -e $tmp/project/package.blood ]]
 assets=${1:-"$tmp/assets"}
 if [[ $# == 0 ]]; then bash scripts/package.sh "v$version" "$assets"; fi
 (cd "$assets" && sha256 -c SHA256SUMS.txt)
-cmp install.sh "$assets/install.sh"
+sh scripts/release-installer.sh "$version" | cmp - "$assets/install.sh"
 site="$tmp/www/v$version"
 mkdir -p "$site" "$tmp/bin" "$tmp/old"
 cp "$assets/$archive" "$assets/SHA256SUMS.txt" "$site/"
@@ -83,7 +88,9 @@ reject() {
     cmp "$tool" "$tmp/old/reblood"
     [[ -x $tool && -z $(find "$dest" -name '.reblood-install.*') ]]
 }
-HOME="$tmp/home" sh "$assets/install.sh" --local-port "$port" --version "v$version"
+(cd "$tmp/project" && sh -s -- --local-port "$port" --project <"$assets/install.sh")
+tar -xOzf "$site/$archive" reblood | cmp - "$tmp/project/bin/reblood"
+HOME="$tmp/home" sh -s -- --local-port "$port" <"$assets/install.sh"
 [[ $("$tmp/home/.local/bin/reblood" --version) == "reblood $version" ]]
 unlink "$tmp/home/.local/bin/reblood"
 [[ ! -e $tmp/home/.local/bin/reblood ]]

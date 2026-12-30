@@ -11,9 +11,9 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     let job: Option<std.sys.IoChild> = .None
     defer stop(move job, task)
     let state = Schedule { delay: options.delay }
-    let user = exclusions(options.ignores)
+    let user = exclusions(patterns(options))
     let names = Set.new<str>()
-    let _ = scan(mut names, root, "", user, options.testing)
+    let _ = scan(mut names, root, "", user, options)
     let lock = lock_text()
     let current = ""
     let output = ""
@@ -101,10 +101,19 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
     }
     let signals = std.sys.Signals.open([.Int, .Term])?
     defer std.sys.Signals.close(move signals) ?? ()
-    let tmp = std.r#test.TempDir.with_prefix("reblood")?
-    defer tmp.close() ?? log("Cannot remove temporary build directory.")
     let root = std.sys.Fs.resolve(".")?
-    let w = watch.Watch.open(watch.Config { ignore: [".blood", ".git", ".reblood.blood-tmp-*"], coalesce_ms: 0, gitignore: false })?
+    let base = root.clone()
+    for part in options.tmp_dir.split("/") {
+        base.push("/$part")
+        if !std.sys.Fs.exists(base)? { std.sys.Fs.make_dir_all(base)? }
+        if !(std.sys.Fs.stat(base)?.kind is .Dir) {
+            log("临时目录必须位于项目内，不能使用符号链接 $base")
+            return 2
+        }
+    }
+    let tmp = std.r#test.TempDir.new_in(base, "reblood")?
+    defer tmp.close() ?? log("Cannot remove temporary build directory.")
+    let w = watch.Watch.open(watch.Config { ignore: patterns(options), coalesce_ms: 0, gitignore: false })?
     defer w.close()
     if w.attach(root).is_none() || w.count() == 0 {
         log("Cannot watch $root. Check directory permissions.")
@@ -122,6 +131,16 @@ pub fn main() -> u8 {
         }
         if options.help { std.sys.Stdio.write_out("$USAGE\n\n$HELP\n") ?? (); return 0 }
         if options.version { std.sys.Stdio.write_out("reblood 0.1.0\n") ?? (); return 0 }
+        if options.init {
+            let path = if options.config.is_empty() { DEFAULT_CONFIG } else { options.config.clone() }
+            if (try init_config(path)) is .Err(e) {
+                log("无法创建 $path，已有文件不会被覆盖。${e.kind.message()}")
+                return 1
+            }
+            log("已生成 $path")
+            return 0
+        }
+        if !load_config(mut options) { return 2 }
         options.plain = options.plain || !std.sys.Stdio.is_tty(2) || std.sys.Env.var("NO_COLOR").is_some()
         try { run(options)? } catch {
             std.sys.IoError { kind, path } => {

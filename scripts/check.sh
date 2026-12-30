@@ -13,6 +13,7 @@ blood --frozen build --release -o "$tmp/reblood"
 "$tmp/reblood" --version
 bash tests/local.sh "$tmp/reblood"
 bash tests/features.sh "$tmp/reblood"
+bash tests/config.sh "$tmp/reblood"
 bash tests/lifecycle.sh "$tmp/reblood"
 bash tests/release.sh
 bash prototypes/entries.sh

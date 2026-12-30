@@ -1,0 +1,48 @@
+# ReBlood settings / 配置与参数
+
+Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a named file. Existing files are preserved. Run `reblood -c web.toml` to load only that file. Paths are relative to the working directory. Restart after edits.
+
+默认读取当前目录的 `.reblood.toml`，文件不存在时使用默认值。显式指定的文件缺失、语法错误或未知配置项都会阻止启动。所有配置项均可省略。修改后重启生效。
+
+`reblood init` 从运行时默认值生成配置。下表使用 TOML 点号表示分组，例如 `watch.delay` 对应 `[watch]` 下的 `delay`。空字符串入口沿用项目清单。旧版顶层字段仍可使用，同一项不能同时写在顶层和分组内。
+
+| TOML | CLI | Default / 规则 |
+| --- | --- | --- |
+| `tmp_dir` | `--tmp-dir DIR` | `"tmp"`，项目内的相对目录，不允许 `..` 和符号链接 |
+| `watch.delay` | `--delay TIME` | `"200ms"`，最后一次修改后等待非负整数毫秒或秒 |
+| `watch.exclude_dir` | — | `["node_modules"]`，设置时替换默认列表。单个目录名匹配任意层级，带斜杠的路径相对于项目根目录 |
+| `watch.ignore` | `--ignore GLOB` | `[]`，相对根目录的忽略规则，如 `["generated/**", "**/*.gen.blood"]` |
+| `watch.include_ext` | `--include-ext EXT` | `[]`，附加扩展名，不带点，如 `["html", "css"]` |
+| `build.entry` | `--entry NAME` | 使用清单入口，可指定 `"demo.main"` |
+| `build.args` | `-- ARGS...` | `[]`，原样传给应用，如 `["--port", "8080"]` |
+| `log.verbose` | `--verbose` | `false`，显示触发文件和耗时 |
+| `log.no_color` | `--no-color` | `false`，禁用工具和编译器彩色输出 |
+
+CLI values override configuration. Repeated `--ignore` and `--include-ext` append to the configured lists. `--test` ignores configured entry and arguments and rejects explicit `--entry` or `--`.
+
+命令行优先，只有 `--ignore` 和 `--include-ext` 采用追加方式，可重复使用。测试模式用 `reblood --test`，配置中的程序入口与参数自动跳过。
+
+## Watch rules / 监听规则
+
+- ReBlood watches Blood sources, root `package.lock` and root `.env`. Only test mode includes `*_tests.blood`, `*_spec.blood` and `tests.blood`.
+- `.git`, `.blood`, session directories and the configured temporary directory are skipped. Explicit exclusions take precedence over root `package.blood`, `package.lock` and `.env`. Other files follow nested `.gitignore` rules.
+- 每次运行在临时目录中创建独立的 `.reblood.blood-tmp-*` 子目录。正常退出仅删除本次子目录。Blood 的编译器和依赖缓存继续由 Blood 管理。
+- 监听规则只决定何时触发任务。Blood 决定编译哪些文件。修改 `.env` 会触发重建，ReBlood 不加载其中的变量。前端文件变化触发 Blood 重建，浏览器需手动刷新。
+
+## What happens during a restart?
+
+Only one build or test runs at once. Saves during a job form one pending batch. ReBlood discards outdated builds. After a successful build, it checks the executable and sends SIGINT to the old process group. It allows the leader two seconds to exit, kills remaining group members, and checks that the group is gone before launch.
+
+The application inherits the working directory, environment, stdout, and stderr. Standard input is closed to interactive use. Ctrl-C and SIGTERM cancel pending work. ReBlood leaves Blood's shared cache in place. Processes that deliberately leave their group can outlive the session.
+
+**A restart loses in-memory state and can interrupt requests.** If the new process fails to start, ReBlood waits for another edit. It cannot restore the previous process. Live reload here means automatic rebuild and restart. It does not refresh browsers, patch a running process, or supervise production services.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Missing CLI or build tools | Check PATH and the target's toolchain pin. Try `blood build --dev` in the package directory. |
+| Missing or ambiguous entry | Enter a workspace member or pass `--entry` at the workspace root. Blood 0.0.26 needs a manifest entry or an explicit name, even for one main function. |
+| No restart after a save | Use `--verbose`. Check the watch root, ignore rules, and test filename. Check directory permissions and file descriptor limits if coverage is lost. |
+| Build succeeded but HTTP is unavailable | Check the application's exit status and port. ReBlood leaves unrelated processes alone. After resolving a conflict, save again. |
+| Group exit could not be confirmed | Inspect the logged group ID and its workers. ReBlood stops the handoff to avoid starting a second copy. |

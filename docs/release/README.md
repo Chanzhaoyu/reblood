@@ -1,4 +1,24 @@
-# ReBlood 发布准备与本机演练
+# 发布 ReBlood
+
+[发布工作流](../../.github/workflows/release.yml) 分为打包与公开发布两步。默认分支和目标标签都需要包含该工作流。
+
+1. 确认 `package.blood` 和 `reblood --version` 的版本相同。推送对应的 `vX.Y.Z` 标签后，CI 在三个原生平台构建并执行安装演练，只生成候选附件。
+2. 检查 Actions 工件。共六个文件，包括 macOS arm64、Linux arm64、Linux x86_64 三份归档，以及绑定当前版本的 `install.sh`、Homebrew 配方 `reblood.rb` 和 `SHA256SUMS.txt`。
+3. 确定公开发布后，用下面的命令在同一个远程标签上启动发布。该操作重新运行测试和打包，发布本次构建的附件。版本号以实际标签为准。
+
+```sh
+gh workflow run release.yml --ref v0.1.0 -f publish=true
+```
+
+发布任务使用 `contents: write` 创建 GitHub Release。若它是最新版，工作流还会把配方提交到默认分支的 `Formula/reblood.rb`。配方中的三组 SHA-256 均来自本次归档。本仓库直接用作 Homebrew tap，安装命令见[安装说明](../install.md)。
+
+如果默认分支禁止直接提交，Release 可能已经公开。请核对发布状态，从该 Release 下载配方和清单，校验后通过正常的 PR 流程合入 `Formula/reblood.rb`，无需重复发布。首次发布后应在干净环境验证 README 中的安装命令。
+
+---
+
+## 历史记录 · 2026-12-29 本机演练
+
+下面保留早期五文件布局的原始记录。旧摘要、安装命令和审批步骤仅适用于当时的演练。
 
 2026-12-29 本地生成并验证候选版本 `0.1.0`。用户随后创建公开仓库 `Chanzhaoyu/reblood` 并推送两个已有提交；Codex 没有执行该推送。2026-12-30 UTC，GitHub 托管 CI 在推送提交 `3a368cd` 上三平台全部通过，见[托管 CI 首跑](../hosted-ci.md)。没有创建 Git tag、GitHub Release 或 Homebrew tap，没有对外评论或发帖。以下摘要仅对应本机候选资产，重新构建、重新签名或更改许可证年份都会改变摘要。
 
