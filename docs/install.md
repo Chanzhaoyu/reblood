@@ -50,7 +50,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Update / 更新
 
-`reblood update` updates the executable you run. It delegates Homebrew installs to `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
+`reblood update` updates the executable you run. For Homebrew installs, it checks the installation prefix, runs `brew update`, then runs `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
 
 项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。已发布的 v0.1.0 尚无此命令，请重新运行原安装脚本或用 Homebrew 升级。
 

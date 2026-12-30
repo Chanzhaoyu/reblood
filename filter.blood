@@ -2,36 +2,11 @@ namespace reblood
 
 priv struct FilterCache {
     rules: Map<str, str>,
-    dirs: Set<str>,
+    skipped: Set<str>,
 }
 
 priv fn new_filter_cache() -> FilterCache {
-    FilterCache { rules: Map.new<str, str>(), dirs: Set.new<str>() }
-}
-
-priv fn clear_filter_cache(mut cache: FilterCache) {
-    cache.rules = Map.new<str, str>()
-    cache.dirs = Set.new<str>()
-}
-
-priv fn invalidate_rules(mut cache: FilterCache, rel: str) {
-    if rel == ".gitignore" {
-        let _ = cache.rules.remove("")
-    } else if rel.ends_with("/.gitignore") {
-        let dir = rel[0..rel.len() - 11]
-        let _ = cache.rules.remove(dir)
-    }
-}
-
-priv fn track_parents(mut cache: FilterCache, rel: str) {
-    let parts = rel.split("/")
-    if parts.len() <= 1 { return }
-    let base = ""
-    for i in 0..(parts.len() - 1) {
-        if i > 0 { base.push("/") }
-        base.push(parts[i])
-        let _ = cache.dirs.insert(base.clone())
-    }
+    FilterCache { rules: Map.new<str, str>(), skipped: Set.new<str>() }
 }
 
 priv fn patterns(o: Options) -> Vec<str> {
@@ -61,19 +36,21 @@ priv fn candidate(rel: str, options: Options) -> bool {
     options.testing || !(rel.ends_with("_tests.blood") || rel.ends_with("_spec.blood") || rel == "tests.blood" || rel.ends_with("/tests.blood"))
 }
 
-priv fn rule_text(mut cache: FilterCache, root: str, base: str) -> str needs { std.sys.Fs } {
-    if cache.rules.get_view(base) is .Some(text) { return text.to_owned() }
+priv fn read_rules(root: str, base: str) -> str needs { std.sys.Fs } {
     let file = if base.is_empty() { "$root/.gitignore" } else { "$root/$base/.gitignore" }
-    let text = if (try std.sys.Fs.stat(file)) is .Ok(info) {
+    if (try std.sys.Fs.stat(file)) is .Ok(info) {
         if info.kind is .File { std.sys.Fs.read_text(file) ?? "" } else { "" }
     } else { "" }
-    let _ = cache.rules.insert(base.clone(), text.clone())
-    text
 }
 
 priv fn add_rules(mut cache: FilterCache, mut rules: walk.Ignore, root: str, base: str) needs { std.sys.Fs } {
-    let text = rule_text(mut cache, root, base)
+    if cache.rules.get_view(base) is .Some(text) {
+        if !text.is_empty() { rules.add(base, text) }
+        return
+    }
+    let text = read_rules(root, base)
     if !text.is_empty() { rules.add(base, text) }
+    let _ = cache.rules.insert(base.clone(), text)
 }
 
 priv fn load_git_rules(mut cache: FilterCache, root: str, dir: str) -> walk.Ignore needs { std.sys.Fs } {
@@ -90,17 +67,16 @@ priv fn load_git_rules(mut cache: FilterCache, root: str, dir: str) -> walk.Igno
     git
 }
 
-priv fn file_allowed_in_dir(rel: str, user: walk.Ignore, git: walk.Ignore) -> bool {
-    if user.ignored(rel, .File) { return false }
+priv fn git_allows_file(rel: str, git: walk.Ignore) -> bool {
     if rel == "package.blood" || rel == "package.lock" || rel == ".env" { return true }
     !git.ignored(rel, .File)
 }
 
 priv fn included_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs } {
-    candidate(rel, options) && allowed_cached(mut cache, rel, root, user, .File)
+    candidate(rel, options) && allowed_cached(mut cache, rel, root, user, .File, false)
 }
 
-priv fn allowed_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, kind: walk.EntryKind) -> bool needs { std.sys.Fs } {
+priv fn allowed_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, kind: walk.EntryKind, indexed: bool) -> bool needs { std.sys.Fs } {
     if user.ignored(rel, kind) { return false }
     if rel == "package.blood" || rel == "package.lock" || rel == ".env" { return true }
     let git = walk.Ignore.empty()
@@ -112,28 +88,35 @@ priv fn allowed_cached(mut cache: FilterCache, rel: str, root: str, user: walk.I
         if i > 0 { base.push("/") }
         base.push(part)
         if user.ignored(base, .Dir) || git.ignored(base, .Dir) { return false }
-        if (try std.sys.Fs.stat("$root/$base")) is .Ok(info) {
-            if info.kind is .Symlink { return false }
+        // On deletion the parent may already be gone. Use its last known rules.
+        if indexed {
+            if cache.rules.get_view(base) is .Some(text) {
+                if !text.is_empty() { git.add(base, text) }
+            }
+            continue
         }
+        // A late child event must not recreate entries for a deleted directory.
+        let .Ok(info) = try std.sys.Fs.stat("$root/$base") else { continue }
+        if !(info.kind is .Dir) { return false }
         add_rules(mut cache, mut git, root, base)
     }
     !git.ignored(rel, kind)
 }
 
-// Keep uncached helpers for direct callers/tests.
-priv fn included(rel: str, root: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs } {
-    let cache = new_filter_cache()
-    included_cached(mut cache, rel, root, user, options)
-}
-
 // A moved directory may produce just one event, without any child paths.
-// Keep only included candidate names so removal can be checked after the tree is gone.
+// Index candidate names even when hidden by Git. Apply the latest rules on
+// deletion so changing a file pattern never requires listing the tree again.
 priv fn scan_cached(mut cache: FilterCache, mut names: Set<str>, root: str, base: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     let stack: Vec<str> = [base.clone()]
     let changed = false
     while stack.len() > 0 {
         let dir = stack.pop() ?? ""
-        if !dir.is_empty() && !allowed_cached(mut cache, dir, root, user, .Dir) { continue }
+        // Children pushed below have already passed both sets of ignore rules.
+        if dir == base && !dir.is_empty() && !allowed_cached(mut cache, dir, root, user, .Dir, false) {
+            if !user.ignored(dir, .Dir) { let _ = cache.skipped.insert(dir.clone()) }
+            continue
+        }
+        let _ = cache.skipped.remove(dir)
         let path = "$root/$dir"
         let entries = try { std.sys.Fs.list(path)? } catch {
             std.sys.IoError { kind: .NotFound, .. } => continue,
@@ -146,64 +129,81 @@ priv fn scan_cached(mut cache: FilterCache, mut names: Set<str>, root: str, base
         for entry in entries {
             let rel = if dir.is_empty() { entry.name.clone() } else { "$dir/${entry.name}" }
             if entry.kind is .Dir {
-                if !user.ignored(rel, .Dir) && !git.ignored(rel, .Dir) {
-                    stack.push(rel)
-                }
-            } else if candidate(rel, options) && file_allowed_in_dir(rel, user, git) {
-                if names.insert(rel.clone()) {
-                    track_parents(mut cache, rel)
-                    changed = true
-                }
+                if user.ignored(rel, .Dir) { continue }
+                if git.ignored(rel, .Dir) { let _ = cache.skipped.insert(rel) }
+                else { stack.push(rel) }
+            } else if candidate(rel, options) && !user.ignored(rel, .File) {
+                if names.insert(rel.clone()) && git_allows_file(rel, git) { changed = true }
             }
         }
     }
     changed
 }
 
-priv fn scan(mut names: Set<str>, root: str, base: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } {
-    let cache = new_filter_cache()
-    scan_cached(mut cache, mut names, root, base, user, options)
+priv fn forget_tree(mut cache: FilterCache, mut names: Set<str>, rel: str, root: str, user: walk.Ignore) -> bool needs { std.sys.Fs } {
+    let prefix = "$rel/"
+    let stale: Vec<str> = []
+    for name in names.items_view() {
+        if name.starts_with(prefix) { stale.push(name.clone()) }
+    }
+    let changed = false
+    for name in stale {
+        let _ = names.remove(name)
+        if !changed && allowed_cached(mut cache, name, root, user, .File, true) { changed = true }
+    }
+    stale.clear()
+    for dir in cache.rules.keys_view() {
+        if dir == rel || dir.starts_with(prefix) { stale.push(dir.clone()) }
+    }
+    for dir in stale { let _ = cache.rules.remove(dir) }
+    stale.clear()
+    for dir in cache.skipped.items_view() {
+        if dir == rel || dir.starts_with(prefix) { stale.push(dir.clone()) }
+    }
+    for dir in stale { let _ = cache.skipped.remove(dir) }
+    changed
+}
+
+priv fn refresh_rules(mut cache: FilterCache, mut names: Set<str>, root: str, dir: str, user: walk.Ignore, options: Options) needs { std.sys.Fs, std.sys.Stdio } {
+    if !cache.rules.contains(dir) { return }
+    if !dir.is_empty() {
+        let .Ok(info) = try std.sys.Fs.stat("$root/$dir") else { return }
+        if !(info.kind is .Dir) { return }
+    }
+    let text = read_rules(root, dir)
+    if cache.rules.get_view(dir) is .Some(old) {
+        if old == text { return }
+    }
+    let _ = cache.rules.insert(dir.clone(), text)
+    // Only directories pruned from the original scan can lack candidate names.
+    let prefix = if dir.is_empty() { "" } else { "$dir/" }
+    let pending: Vec<str> = []
+    for path in cache.skipped.items_view() {
+        if path.starts_with(prefix) { pending.push(path.clone()) }
+    }
+    for path in pending {
+        if !cache.skipped.contains(path) || !allowed_cached(mut cache, path, root, user, .Dir, true) { continue }
+        let .Ok(info) = try std.sys.Fs.stat("$root/$path") else { continue }
+        if info.kind is .Dir { let _ = scan_cached(mut cache, mut names, root, path, user, options) }
+    }
 }
 
 priv fn affected_cached(mut cache: FilterCache, mut names: Set<str>, root: str, rel: str, user: walk.Ignore, options: Options, kind: watch.Kind) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     if rel == ".gitignore" || rel.ends_with("/.gitignore") {
-        invalidate_rules(mut cache, rel)
+        let dir = if rel == ".gitignore" { "" } else { rel[0..rel.len() - 11].clone() }
+        refresh_rules(mut cache, mut names, root, dir, user, options)
         return false
     }
     if kind is .Delete {
-        let _ = cache.rules.remove(rel)
-        if names.remove(rel) {
-            return included_cached(mut cache, rel, root, user, options)
+        if cache.rules.contains(rel) || cache.skipped.contains(rel) {
+            return forget_tree(mut cache, mut names, rel, root, user)
         }
-        if !cache.dirs.contains(rel) {
-            return included_cached(mut cache, rel, root, user, options)
-        }
-        let removed: Vec<str> = []
-        let prefix = "$rel/"
-        for name in names.items_view() {
-            if name.starts_with(prefix) { removed.push(name.clone()) }
-        }
-        let stale_dirs: Vec<str> = []
-        for dir in cache.dirs.items_view() {
-            if dir == rel || dir.starts_with(prefix) { stale_dirs.push(dir.clone()) }
-        }
-        for dir in stale_dirs {
-            let _ = cache.dirs.remove(dir)
-            let _ = cache.rules.remove(dir)
-        }
-        let changed = false
-        for name in removed {
-            let _ = names.remove(name)
-            if included_cached(mut cache, name, root, user, options) { changed = true }
-        }
-        return changed || included_cached(mut cache, rel, root, user, options)
+        if names.remove(rel) { return allowed_cached(mut cache, rel, root, user, .File, true) }
+        return included_cached(mut cache, rel, root, user, options)
     }
     if (try std.sys.Fs.stat("$root/$rel")) is .Ok(info) {
         if info.kind is .Dir { return scan_cached(mut cache, mut names, root, rel, user, options) }
+        if candidate(rel, options) && !user.ignored(rel, .File) { let _ = names.insert(rel.clone()) }
     }
-    if included_cached(mut cache, rel, root, user, options) {
-        if names.insert(rel.clone()) { track_parents(mut cache, rel) }
-        return true
-    }
-    false
+    included_cached(mut cache, rel, root, user, options)
 }

@@ -147,7 +147,7 @@ overflow_case() {
     echo "PASS: real inotify overflow recovered latest HTTP B $new (was A $old, queue limit $limit, files $files)"
     stop_monitor || { show_failure 'overflow termination'; return 1; }
     until_ok 'overflow groups gone' all_groups_gone || { show_failure 'overflow cleanup'; return 1; }
-    [[ -z $(find "$tmp/$case/tmp" -name '.reblood.blood-tmp-*' -print -quit) ]]
+    [[ -z $(find "$tmp/$case/app" -name '.reblood.blood-tmp-*' -print -quit) ]]
     port_free "$port"
     rm -rf "$tmp/$case/app/flood"
     monitor=
@@ -178,7 +178,7 @@ fatal_case() {
     [[ $(grep -c '^build ' "$log") == 1 ]]
     until_ok 'fatal app group gone' group_gone "$old" || { show_failure 'fatal cleanup'; return 1; }
     until_ok 'fatal port reusable' port_free "$port" || { show_failure 'fatal port'; return 1; }
-    [[ -z $(find "$tmp/$case/tmp" -name '.reblood.blood-tmp-*' -print -quit) ]]
+    [[ -z $(find "$tmp/$case/app" -name '.reblood.blood-tmp-*' -print -quit) ]]
     echo "PASS: unrecoverable inotify read error exited $rc, made no rebuild, stopped HTTP A $old and freed port $port"
     monitor=
     log=

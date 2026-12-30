@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the packaged installer against an ephemeral loopback server.
 set -euo pipefail
+source "$(dirname "$0")/../scripts/sha256.sh"
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 server=
@@ -21,11 +22,6 @@ case "$(uname -s)-$(uname -m)" in
     *) echo "Unsupported test host" >&2; exit 1 ;;
 esac
 archive=reblood-$version-$host.tar.gz
-sha256() {
-    if command -v sha256sum >/dev/null; then sha256sum "$@"
-    else shasum -a 256 "$@"
-    fi
-}
 root=$PWD
 mkdir "$tmp/project"
 (cd "$tmp/project" && sh "$root/install.sh" --source --project)
@@ -96,6 +92,11 @@ while (( $# )); do
     shift
 done
 [[ -n $url ]] || exit 2
+if [[ $url == *.tar.gz && -n ${REPLACE_TARGET:-} ]]; then
+    target="$(dirname "$0")/../安装 目录/reblood"
+    mv "$target" "$target.old"
+    echo replacement >"$target"
+fi
 exec "$REAL_CURL" -q --noproxy '*' --max-time 15 -fsS "http://127.0.0.1:$FIXTURE_PORT$url" "${output[@]}"
 SH
 chmod +x "$tmp/download/curl"
@@ -144,7 +145,10 @@ for kind in Cellar Caskroom; do
     managed="$tmp/$kind/reblood/0.0.0"
     mkdir -p "$managed"
     cp "$tmp/old/reblood" "$managed/reblood"
-    BREW_LOG="$tmp/brew.log" "$managed/reblood" update
+    : >"$tmp/brew.log"
+    if TEST_PREFIX="$tmp/other" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
+    [[ ! -s $tmp/brew.log ]]
+    TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update
     flag=--formula
     if [[ $kind == Caskroom ]]; then flag=--cask; fi
     grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
@@ -155,6 +159,10 @@ for kind in Cellar Caskroom; do
     if BREW_STATUS=1 TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y; then exit 1; fi
     cmp "$managed/reblood" "$tmp/old/reblood"
 done
+if REPLACE_TARGET=1 "$tool" update >"$tmp/log" 2>&1; then exit 1; fi
+grep -F 'Binary changed on disk' "$tmp/log"
+grep -Fx replacement "$tool"
+mv "$tool.old" "$tool"
 # Run the update from outside its installation directory, through a symlink.
 ln -s "$tool" "$tmp/link"
 "$tmp/link" update

@@ -6,6 +6,24 @@ priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
 }
 
+priv const STARTUP_NS: u64 = 500000000
+
+priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, args: Vec<str>) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    let argv: Vec<str> = [path.clone()]
+    for arg in args { argv.push(arg.clone()) }
+    match try launch(argv) {
+        .Ok(child) => {
+            log("started ${child.pid()}")
+            store_child(mut app, move child)
+            true
+        },
+        .Err(e) => {
+            log("Cannot start $path: ${e.kind.message()}")
+            false
+        },
+    }
+}
+
 priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.SignalWatcher, mut w: watch.Watch) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
     let task = if options.testing { "test" } else { "build" }
     let app: Option<std.sys.IoChild> = .None
@@ -22,19 +40,30 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     let root_prefix = "$root/"
     let lock = lock_text()
     let current = ""
+    let previous = ""
+    let startup_deadline: u64 = 0
     let output = ""
     let generation: u64 = 0
     let started: u64 = 0
     if options.verbose { log("Trigger: initial $task") }
     loop {
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
-        let wait_ms: u64 = if generation == 0 { 0 } else if state.switching || state.pending || job.is_some() { 25 } else { 100 }
+        let wait_ms: u64 = if generation == 0 { 0 } else if state.switching || state.pending || job.is_some() || !previous.is_empty() { 25 } else { 100 }
         collect(mut w, mut state, mut lock, mut cache, mut names, mut events, mut overflows, options, user, root, root_prefix, wait_ms)?
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
-        if poll(mut app)? is .Some(status) {
-            if !state.switching { log("Application exited: ${describe(status)}. Waiting for changes.") }
+        let restore = false
+        let now = std.sys.Clock.now()
+        if !previous.is_empty() && now >= startup_deadline {
+            std.sys.Fs.remove(previous) ?? ()
+            previous = ""
+        }
+        if poll(mut app)? is .Some(status) && !state.switching {
+            restore = !previous.is_empty() && !(status is .Code(0))
+            log("Application exited: ${describe(status)}.")
             std.sys.Fs.remove(current) ?? ()
-            current = ""
+            if !restore && !previous.is_empty() { std.sys.Fs.remove(previous) ?? () }
+            current = if restore { previous.clone() } else { "" }
+            previous = ""
         }
         if poll(mut job)? is .Some(status) {
             if options.verbose { log("$task took ${(std.sys.Clock.now() - started) / 1000000}ms") }
@@ -44,12 +73,17 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
             } else if !(status is .Code(0)) || std.sys.which(output, .BinaryOnly).is_none() {
                 log("build failed (${describe(status)}). Waiting for changes.")
                 if app.is_some() { log("Previous application is still running.") }
+                else if !current.is_empty() { restore = true }
                 std.sys.Fs.remove(output) ?? ()
             } else if state.pending {
                 log("Discarding outdated build.")
                 std.sys.Fs.remove(output) ?? ()
             } else {
                 log("built $output")
+                if !previous.is_empty() {
+                    std.sys.Fs.remove(previous) ?? ()
+                    previous = ""
+                }
                 state.switching = true
                 state.deadline = std.sys.Clock.now() + 2000000000
                 interrupt(mut app)
@@ -57,8 +91,6 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
         }
         if state.switching && app.is_some() && std.sys.Clock.now() >= state.deadline {
             if !stop(std.mem.replace(mut app, .None), "force") { return 1 }
-            std.sys.Fs.remove(current) ?? ()
-            current = ""
         }
         if state.switching && app.is_none() {
             state.switching = false
@@ -67,18 +99,22 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
                 std.sys.Fs.remove(output) ?? ()
                 continue
             }
-            let argv: Vec<str> = [output.clone()]
-            for arg in options.args { argv.push(arg.clone()) }
-            match try launch(argv) {
-                .Ok(child) => {
-                    log("started ${child.pid()}")
-                    store_child(mut app, move child)
-                    current = output.clone()
-                },
-                .Err(e) => {
-                    log("Cannot start $output: ${e.kind.message()}. Waiting for changes.")
-                    std.sys.Fs.remove(output) ?? ()
-                },
+            if start_app(mut app, output, options.args) {
+                previous = current.clone()
+                current = output.clone()
+                startup_deadline = std.sys.Clock.now() + STARTUP_NS
+                restore = false
+            } else {
+                std.sys.Fs.remove(output) ?? ()
+                restore = true
+            }
+        }
+        if restore && app.is_none() && !current.is_empty() {
+            if std.sys.Signals.try_recv(signals)?.is_some() { break }
+            log("Restarting previous build $current")
+            if !start_app(mut app, current, options.args) {
+                std.sys.Fs.remove(current) ?? ()
+                current = ""
             }
         }
         if job.is_none() && ready(state, std.sys.Clock.now()) {

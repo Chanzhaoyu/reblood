@@ -55,3 +55,22 @@ printf '# changed\n' >>"$tmp/installer/install.sh"
 reject 'modified installer' bash scripts/assemble-release.sh "$tmp/installer"
 grep -F 'Installer differs from the source tree' "$tmp/log" >/dev/null
 echo 'PASS: incomplete sets, extra runtime entries and installer drift rejected'
+
+cp -R "$tmp/good" "$tmp/stray"
+touch "$tmp/stray/old.tar.gz"
+reject 'extra published archive' bash scripts/assemble-release.sh "$tmp/stray"
+grep -Fq 'Unexpected extra archive' "$tmp/log"
+
+cp -R "$tmp/good" "$tmp/bad-license"
+tar -czf "$tmp/bad-license/reblood-$version-linux-arm64.tar.gz" -C "$tmp" reblood LICENSE
+reject 'incorrect license' bash scripts/assemble-release.sh "$tmp/bad-license"
+grep -Fq 'Unexpected license' "$tmp/log"
+
+if command -v shasum >/dev/null; then
+    mkdir "$tmp/fallback"
+    ln -s "$(command -v shasum)" "$tmp/fallback/shasum"
+    source scripts/sha256.sh
+    hash=$(printf abc | PATH="$tmp/fallback" sha256)
+    [[ $hash == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  -' ]]
+fi
+echo 'PASS: archive set, license and SHA-256 checks'

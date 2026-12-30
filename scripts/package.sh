@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build one native archive in a fresh output directory.
 set -euo pipefail
+source "$(dirname "$0")/sha256.sh"
 die() { echo "package: $*" >&2; exit 1; }
 [[ $# == 2 ]] || die 'Usage: bash scripts/package.sh vX.Y.Z NEW_OUTPUT_DIR'
 tag=$1
@@ -19,10 +20,6 @@ out=${2%/}
 cd "$(dirname "$0")/.."
 [[ $(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood) == "$version" ]] || die 'Tag differs from package.blood'
 blood --version | grep -F 'blood 0.0.26 '
-if command -v sha256sum >/dev/null; then sha256=sha256sum
-elif command -v shasum >/dev/null; then sha256=shasum
-else die 'sha256sum or shasum is required'
-fi
 if [[ $(tar --version) == *'GNU tar'* ]]; then
   tar_owner=(--owner=0 --group=0 --numeric-owner --no-xattrs --no-acls)
 else
@@ -38,8 +35,8 @@ archive="reblood-$version-$host.tar.gz"
 (
   cd "$tmp"
   COPYFILE_DISABLE=1 tar "${tar_owner[@]}" -czf "$archive" reblood LICENSE
-  "$sha256" "$archive" install.sh > SHA256SUMS.txt
-  "$sha256" -c SHA256SUMS.txt
+  sha256 "$archive" install.sh > SHA256SUMS.txt
+  sha256 -c SHA256SUMS.txt
 )
 mkdir "$out"
 cp "$tmp/$archive" "$tmp/install.sh" "$tmp/SHA256SUMS.txt" "$out/"

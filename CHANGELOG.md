@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Retry the previous executable once if a replacement cannot start or fails within the first 500 ms.
+- Apply edited Git ignore rules to indexed paths and scan only newly visible directories.
+- Generate the Homebrew cask from the commit that triggered the release.
+
+- Refresh nested ignore rules when directories are removed and recreated. Reuse the rule cache to track directories.
+- Check the Homebrew prefix before updating and stop a standalone update if another process replaced the executable during download.
+- Use SHA-256 when only `shasum` is available. Reject extra release archives, modified licenses and installer drift.
+
 ## [0.1.5](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.5)
 
 - Run `brew update` before `brew upgrade` during `reblood update` for Homebrew installations so local tap caches stay current.
@@ -8,6 +18,11 @@
 
 - Switch Homebrew distribution to the dedicated `Chanzhaoyu/homebrew-tap` repository so users can install with `brew install --cask chanzhaoyu/tap/reblood` (macOS) or `brew install --formula chanzhaoyu/tap/reblood` (Linux) without a separate `brew tap` step.
 - Update the release workflow to automatically sync `Formula/reblood.rb` and `Casks/reblood.rb` to `Chanzhaoyu/homebrew-tap`.
+
+## [0.1.3](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.3)
+
+- Switch CLI messages to English and cache nested ignore rules.
+- Force-stop unresponsive process groups after the shutdown deadline.
 
 ## [0.1.2](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.2)
 

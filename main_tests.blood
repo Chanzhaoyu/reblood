@@ -58,6 +58,11 @@ test "pending changes wait through a switch and zero delay remains serial" {
     assert !ready(state, 21)
 }
 
+priv fn included(rel: str, root: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs } {
+    let cache = new_filter_cache()
+    included_cached(mut cache, rel, root, user, options)
+}
+
 test "root exceptions, nested negation and anchored custom patterns" {
     provide { std.sys.Host } {
         let tmp = std.r#test.TempDir.with_prefix("rules")?
@@ -129,9 +134,10 @@ test "scan skips gitignored files and directories" {
         std.sys.write_text("$root/src/keep.blood", "namespace a\n")?
         let user = exclusions(patterns(Options {}))
         let names = Set.new<str>()
-        assert scan(mut names, root, "", user, Options {})
+        let cache = new_filter_cache()
+        assert scan_cached(mut cache, mut names, root, "", user, Options {})
         assert names.contains("src/keep.blood")
-        assert !names.contains("skip.blood")
+        assert !included_cached(mut cache, "skip.blood", root, user, Options {})
         assert !names.contains("ignored_dir/a.blood")
     }
 }
@@ -152,9 +158,9 @@ test "filter cache invalidates on gitignore edit and tracks parent dirs on delet
         assert scan_cached(mut cache, mut names, root, "", user, Options {})
         assert names.contains("sub/keep.blood")
         assert names.contains("sub/nested/deep.blood")
-        assert cache.dirs.contains("sub")
-        assert cache.dirs.contains("sub/nested")
-        // Editing sub/.gitignore invalidates only the cached rule for sub.
+        assert cache.rules.contains("sub")
+        assert cache.rules.contains("sub/nested")
+        // Editing sub/.gitignore refreshes the subtree.
         std.sys.write_text("$root/sub/.gitignore", "!*.blood\n")?
         assert !affected_cached(mut cache, mut names, root, "sub/.gitignore", user, Options {}, .Update)
         assert included_cached(mut cache, "sub/no.blood", root, user, Options {})
@@ -164,6 +170,65 @@ test "filter cache invalidates on gitignore edit and tracks parent dirs on delet
         // Deleting a directory removes nested tracked files and clears stale dir cache.
         assert affected_cached(mut cache, mut names, root, "sub/nested", user, Options {}, .Delete)
         assert !names.contains("sub/nested/deep.blood")
-        assert !cache.dirs.contains("sub/nested")
+        assert !cache.rules.contains("sub/nested")
+    }
+}
+
+test "directory replacement reloads nested ignore rules even for previously empty trees" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("replace-dir")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        let options = Options {}
+        let user = exclusions(patterns(options))
+        let cache = new_filter_cache()
+        let names = Set.new<str>()
+        std.sys.Fs.make_dir_all("$root/tree/sub")?
+        std.sys.write_text("$root/tree/sub/old.blood", "")?
+        assert scan_cached(mut cache, mut names, root, "", user, options)
+        std.sys.Fs.rename("$root/tree", "$root/old")?
+        assert affected_cached(mut cache, mut names, root, "tree", user, options, .Delete)
+        let _ = affected_cached(mut cache, mut names, root, "tree/sub/old.blood", user, options, .Delete)
+        assert !cache.rules.contains("tree/sub")
+        std.sys.Fs.make_dir_all("$root/tree/sub")?
+        std.sys.write_text("$root/tree/sub/.gitignore", "*.blood\n")?
+        std.sys.write_text("$root/tree/sub/new.blood", "")?
+        assert !affected_cached(mut cache, mut names, root, "tree", user, options, .Update)
+        std.sys.Fs.rename("$root/tree", "$root/ignored")?
+        assert !affected_cached(mut cache, mut names, root, "tree", user, options, .Delete)
+        std.sys.Fs.rename("$root/old", "$root/tree")?
+        assert affected_cached(mut cache, mut names, root, "tree", user, options, .Update)
+        assert names.contains("tree/sub/old.blood")
+    }
+}
+
+test "root ignore changes only scan newly visible directories and reclassify deletions" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("incremental")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        let options = Options {}
+        let user = exclusions(patterns(options))
+        let cache = new_filter_cache()
+        let names = Set.new<str>()
+        for dir in ["closed", "open", "stable", "hidden"] {
+            std.sys.Fs.make_dir_all("$root/$dir")?
+            std.sys.write_text("$root/$dir/file.blood", "")?
+        }
+        std.sys.write_text("$root/.gitignore", "closed/\nhidden/*.blood\n")?
+        assert scan_cached(mut cache, mut names, root, "", user, options)
+        assert cache.skipped.contains("closed")
+        assert !names.contains("closed/file.blood")
+        // This event has not arrived yet. Re-listing stable would swallow it.
+        std.sys.write_text("$root/stable/next.blood", "")?
+        std.sys.write_text("$root/.gitignore", "open/\n")?
+        assert !affected_cached(mut cache, mut names, root, ".gitignore", user, options, .Update)
+        assert !names.contains("stable/next.blood")
+        assert names.contains("closed/file.blood")
+        assert !cache.skipped.contains("closed")
+        assert affected_cached(mut cache, mut names, root, "stable", user, options, .Update)
+        assert !affected_cached(mut cache, mut names, root, "open", user, options, .Delete)
+        assert affected_cached(mut cache, mut names, root, "hidden", user, options, .Delete)
+        assert affected_cached(mut cache, mut names, root, "closed", user, options, .Delete)
     }
 }

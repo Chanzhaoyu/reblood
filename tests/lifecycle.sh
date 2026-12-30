@@ -76,3 +76,46 @@ until_ok empty_group "$job"
 until_ok gone "$runner"
 grep -q '^cancel test' "$log"
 echo 'PASS: exit during real test'
+
+# Exercise both an exec failure and a process that starts but fails immediately.
+: >"$log"
+export REBLOOD_REAL_BLOOD=$(command -v blood)
+mkdir "$tmp/bin"
+cat >"$tmp/bin/blood" <<'SH'
+#!/bin/bash
+set -eu
+"$REBLOOD_REAL_BLOOD" "$@"
+out=${!#}
+[[ $out == *"/.reblood.blood-tmp-"*"/app-"* ]]
+case $(cat mode) in
+    missing) printf '#!/missing/interpreter\n' >"$out" ;;
+    fail) printf '#!/bin/sh\nexit 7\n' >"$out" ;;
+    success) printf '#!/bin/sh\nexit 0\n' >"$out" ;;
+esac
+SH
+chmod +x "$tmp/bin/blood"
+export PATH="$tmp/bin:$PATH"
+echo normal >mode
+edit A
+start -- "$port"
+until_ok ready A
+restored() { ready A && [[ $pid != "$old" ]]; }
+for mode in missing fail; do
+    old=$pid
+    echo "$mode" >mode
+    edit "$mode"
+    until_ok empty_group "$old"
+    until_ok restored
+done
+[[ $(grep -c '^Restarting previous build ' "$log") == 2 ]]
+echo normal >mode
+edit B
+until_ok ready B
+single_binary() { [[ $(find tmp -name 'app-*' -type f | wc -l | tr -d ' ') == 1 ]]; }
+until_ok single_binary
+echo success >mode
+edit once
+until_ok grep -q '^Application exited: code 0' "$log"
+finish
+[[ $(grep -c '^Restarting previous build ' "$log") == 2 ]]
+echo 'PASS: failed launches restore HTTP with original arguments and normal exits do not roll back'

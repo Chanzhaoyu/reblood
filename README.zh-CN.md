@@ -70,6 +70,7 @@ reblood
 ## 特性
 
 - 构建时旧进程继续运行。连续保存时自动丢弃过期的构建产物。
+- 新程序无法启动或在启动后 500 毫秒内异常退出时，使用原参数尝试重启上一版一次。
 - 遵循各级 `.gitignore` 规则，默认跳过 `node_modules`。
 - 每次运行在 `./tmp/` 下创建独立目录，退出时自动清理。
 
@@ -101,7 +102,7 @@ include_ext = ["html", "css", "js"]
 reblood update
 ```
 
-项目内安装用 `./bin/reblood update`。v0.1.0 用户请重新运行安装脚本或使用 [Homebrew 升级](docs/install.md#homebrew)。
+项目内安装用 `./bin/reblood update`。Homebrew 安装需使用管理该程序的 `brew`。独立安装若在下载期间检测到原程序被替换，会取消更新。v0.1.0 用户请重新运行安装脚本或使用 [Homebrew 升级](docs/install.md#homebrew)。
 
 ## 卸载
 

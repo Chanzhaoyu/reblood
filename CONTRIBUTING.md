@@ -26,6 +26,7 @@ blood build -o ./reblood
 | [options.blood](options.blood) | Parse arguments, validate durations, and construct official CLI arguments. |
 | [config.blood](config.blood) | Generate and load TOML settings. |
 | [update.blood](update.blood) | Verify and install updates or delegate to Homebrew. |
+| [uninstall.blood](uninstall.blood) | Confirm removal and check Homebrew installation paths. |
 | [filter.blood](filter.blood) | Decide which paths count, read ignore rules, and track files in moved directories. |
 | [schedule.blood](schedule.blood) | Collect events, handle overflow, and maintain the delay deadline. |
 | [main.blood](main.blood) | Manage the session, serialize jobs, and coordinate handoffs. |

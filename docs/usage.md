@@ -9,7 +9,7 @@ Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a
 | TOML | CLI | Default / 规则 |
 | --- | --- | --- |
 | `tmp_dir` | `--tmp-dir DIR` | `"tmp"`，项目内的相对目录，不允许 `..` 和符号链接 |
-| `watch.delay` | `--delay TIME` | `"200ms"`，最后一次修改后等待非负整数毫秒或秒 |
+| `watch.delay` | `--delay TIME` | `"200ms"`，最后一次修改后等待非负整数毫秒或秒。连续修改时，从首次修改起最多防抖 2 秒或配置时长，取较大值 |
 | `watch.exclude_dir` | — | `["node_modules"]`，设置时替换默认列表。单个目录名匹配任意层级，带斜杠的路径相对于项目根目录 |
 | `watch.ignore` | `--ignore GLOB` | `[]`，相对根目录的忽略规则，如 `["generated/**", "**/*.gen.blood"]` |
 | `watch.include_ext` | `--include-ext EXT` | `[]`，附加扩展名，不带点，如 `["html", "css"]` |
@@ -26,6 +26,7 @@ CLI values override configuration. Repeated `--ignore` and `--include-ext` appen
 
 - ReBlood watches Blood sources, root `package.lock` and root `.env`. Only test mode includes `*_tests.blood`, `*_spec.blood` and `tests.blood`.
 - `.git`, `.blood`, session directories and the configured temporary directory are skipped. Explicit exclusions take precedence over root `package.blood`, `package.lock` and `.env`. Other files follow nested `.gitignore` rules.
+- 修改 `.gitignore` 时，ReBlood 更新对应规则，仅扫描此前跳过、现在重新可见的目录。单独修改规则不会触发构建。
 - 每次运行在临时目录中创建独立的 `.reblood.blood-tmp-*` 子目录。正常退出仅删除本次子目录。Blood 的编译器和依赖缓存继续由 Blood 管理。
 - 监听规则只决定何时触发任务。Blood 决定编译哪些文件。修改 `.env` 会触发重建，ReBlood 不加载其中的变量。前端文件变化触发 Blood 重建，浏览器需手动刷新。
 
@@ -35,7 +36,7 @@ Only one build or test runs at once. Saves during a job form one pending batch. 
 
 The application inherits the working directory, environment, stdout, and stderr. Standard input is closed to interactive use. Ctrl-C and SIGTERM cancel pending work. ReBlood leaves Blood's shared cache in place. Processes that deliberately leave their group can outlive the session.
 
-**A restart loses in-memory state and can interrupt requests.** If the new process fails to start, ReBlood waits for another edit. It cannot restore the previous process. Live reload here means automatic rebuild and restart. It does not refresh browsers, patch a running process, or supervise production services.
+**A restart loses in-memory state and can interrupt requests.** If a replacement cannot start, or ReBlood detects a nonzero exit or signal within 500 ms of launch, it tries the previous executable once with the same arguments. This starts a new process. A clean exit, a later crash or a failed retry leaves ReBlood waiting for edits. The startup check observes process exit only and does not probe HTTP readiness. Live reload here means automatic rebuild and restart. It does not refresh browsers, patch a running process, or supervise production services.
 
 ## Troubleshooting
 

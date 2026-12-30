@@ -16,7 +16,7 @@
 
 ## Homebrew 同步
 
-创建 Release 后，`publish` 会检查该标签是否为 GitHub 的最新版（`releases/latest`）。仅当它是最新版且已配置仓库密钥 `HOMEBREW_TAP_TOKEN` 时，工作流才会向独立仓库 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 推送以下文件。令牌需要该仓库的 `Contents: Read and write` 权限。
+`publish` 使用触发发布的标签所指向的提交生成 Cask。创建 Release 后，`publish` 会检查该标签是否为 GitHub 的最新版（`releases/latest`）。仅当它是最新版且已配置仓库密钥 `HOMEBREW_TAP_TOKEN` 时，工作流才会向独立仓库 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 推送以下文件。令牌需要该仓库的 `Contents: Read and write` 权限。
 
 - `Formula/reblood.rb` 使用发布附件中的 Formula，供 Linux 安装。
 - `Casks/reblood.rb` 由 [homebrew-cask.sh](../../scripts/homebrew-cask.sh) 根据同一份 Formula 生成，供 macOS 安装。

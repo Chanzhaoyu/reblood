@@ -37,7 +37,7 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
     if w.take_overflow(mut overflows) > 0 {
         log("Watch overflow. Rescanning and scheduling a fresh run.")
         let _ = w.rescan()
-        clear_filter_cache(mut cache)
+        cache = new_filter_cache()
         names = Set.new()
         let _ = scan_cached(mut cache, mut names, root, "", user, options)
         if !std.sys.Fs.exists(root)? { fail std.sys.io(.NotFound, root) }

@@ -6,6 +6,14 @@ priv fn brew_kind(target: str) -> Option<str> {
     .None
 }
 
+priv fn brew_matches(target: str, kind: str) -> bool needs { std.sys.Process, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let prefix = std.sys.Fs.resolve(execute(["brew", "--prefix"])?)?
+    let dir = if kind == "--cask" { "Caskroom" } else { "Cellar" }
+    if target.starts_with("$prefix/$dir/reblood/") { return true }
+    log("Homebrew prefix does not match the installation path.")
+    false
+}
+
 priv fn run_brew(action: str, kind: str) -> u8 needs { std.sys.Process } fails { std.sys.IoError } {
     let cmd = std.sys.argv_command(["brew", action.clone(), kind.clone(), "reblood"])
     cmd.stdout = .Inherit
@@ -31,12 +39,7 @@ priv fn uninstall_binary(yes: bool) -> u8 needs { std.sys.Process, std.sys.Fs, s
     let managed = brew_kind(target)
     log("Will uninstall $target, keeping project files and configuration.")
     if managed is .Some(kind) {
-        let prefix = std.sys.Fs.resolve(execute(["brew", "--prefix"])?)?
-        let dir = if kind == "--cask" { "Caskroom" } else { "Cellar" }
-        if !target.starts_with("$prefix/$dir/reblood/") {
-            log("Homebrew prefix does not match the installation path. Uninstall canceled.")
-            return 1
-        }
+        if !brew_matches(target, kind)? { return 1 }
         log("Running: brew uninstall $kind reblood")
     }
     if !yes && !confirm_uninstall()? { log("Uninstall canceled."); return 0 }

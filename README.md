@@ -70,6 +70,7 @@ Save a `.blood` file to reload. Press Ctrl-C to stop.
 ## Features
 
 - Build while the current app runs. Discard outdated builds after rapid edits.
+- If a replacement cannot start or fails within 500 ms, try the previous build once with the same arguments.
 - Respect nested `.gitignore` files and skip `node_modules` by default.
 - Keep each session’s builds under `./tmp/` and clean them up on exit.
 
@@ -101,7 +102,7 @@ Restart to apply changes. Use `reblood -c web.toml` to load a different file. [A
 reblood update
 ```
 
-For a project install, use `./bin/reblood update`. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
+For a project install, use `./bin/reblood update`. For Homebrew installs, the `brew` on PATH must manage the installation. Standalone updates stop if the executable has been replaced during download. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
 
 ## Uninstall
 

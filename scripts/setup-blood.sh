@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Isolated CI installation. Do not change the developer's default toolchain.
 set -euo pipefail
+source "$(dirname "$0")/sha256.sh"
 version=0.0.26
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
@@ -20,10 +21,7 @@ curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 300 \
   "https://github.com/anomalyco/blood/releases/download/v$version/$archive" -o "$dir/$archive"
 (
   cd "$dir"
-  if command -v sha256sum >/dev/null; then sha256=sha256sum
-  else sha256=shasum
-  fi
-  printf '%s  %s\n' "$sha" "$archive" | "$sha256" -c -
+  printf '%s  %s\n' "$sha" "$archive" | sha256 -c -
   tar -xzf "$archive"
   test -x ./blood && test -e ./std-store
   ./blood --version | grep -F "blood $version "
