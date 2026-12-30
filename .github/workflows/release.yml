@@ -7,11 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
   package:
     name: Package ${{ matrix.host }}
-    needs: ci
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash scripts/setup-blood.sh
+      - name: Install pinned Blood in the runner temp directory
+        run: bash scripts/setup-blood.sh
+      - name: Check, test, build and exercise the CLI
+        run: bash scripts/check.sh
       - name: Fetch locked dependencies on the fresh packaging runner
         run: blood pkg fetch
       - name: Build only this runner's native release archive
