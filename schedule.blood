@@ -1,5 +1,6 @@
 namespace reblood
 
+priv const DEFAULT_DELAY_NS: u64 = 50000000
 priv const MAX_DEBOUNCE_NS: u64 = 2000000000
 
 @derive(Copy)
@@ -7,7 +8,8 @@ priv struct Schedule {
     pending: bool = true,
     due: u64 = 0,
     max_due: u64 = 0,
-    delay: u64 = 200000000,
+    delay: u64 = DEFAULT_DELAY_NS,
+    changed: u64 = 0,
     switching: bool = false,
     deadline: u64 = 0,
 }
@@ -17,6 +19,7 @@ priv fn update(mut state: Schedule, now: u64) {
         let cap = if state.delay > MAX_DEBOUNCE_NS { state.delay } else { MAX_DEBOUNCE_NS }
         state.max_due = now.saturating_add(cap)
     }
+    state.changed = now
     state.pending = true
     let next_due = now.saturating_add(state.delay)
     state.due = if next_due < state.max_due { next_due } else { state.max_due }
@@ -24,6 +27,15 @@ priv fn update(mut state: Schedule, now: u64) {
 
 priv fn ready(state: Schedule, now: u64) -> bool {
     !state.switching && state.pending && now >= state.due
+}
+
+priv fn wait_for_events(state: Schedule, busy: bool, monitoring: bool, now: u64) -> u64 {
+    if state.switching { return 3 }
+    if busy { return 10 }
+    let limit: u64 = if monitoring { 10 } else { 100 }
+    if !state.pending { return limit }
+    if now >= state.due { return 0 }
+    std.num.min(limit, (state.due - now - 1) / 1000000 + 1)
 }
 
 priv fn lock_text() -> str needs { std.sys.Fs } {

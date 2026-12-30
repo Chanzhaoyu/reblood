@@ -97,8 +97,22 @@ chmod +x "$tmp/bin/blood"
 export PATH="$tmp/bin:$PATH"
 echo normal >mode
 edit A
-start -- "$port"
+start --verbose -- "$port"
 until_ok ready A
+first=$pid
+output=$(sed -n 's/^built //p' "$log" | tail -1)
+[[ $output == */app-current ]]
+# A failed snapshot must leave the running version and prior files intact.
+collision=${output%/*}/app-backup-2
+echo keep >"$collision"
+edit blocked
+until_ok grep -q '^无法保存上一版程序' "$log"
+[[ $(cat "$collision") == keep && $(http) == "A $first" ]]
+rm "$collision"
+# A compiler error must not consume the snapshot needed by the next failed launch.
+echo 'invalid source' >version.blood
+until_ok grep -q '^build failed' "$log"
+[[ $(http) == "A $first" ]]
 restored() { ready A && [[ $pid != "$old" ]]; }
 for mode in missing fail; do
     old=$pid
@@ -113,6 +127,9 @@ edit B
 until_ok ready B
 single_binary() { [[ $(find tmp -name 'app-*' -type f | wc -l | tr -d ' ') == 1 ]]; }
 until_ok single_binary
+[[ $(grep '^built ' "$log" | sort -u | wc -l) -eq 1 ]]
+grep -Eq '^触发等待 [0-9]+ms，快照 [0-9]+ms' "$log"
+grep -Eq '^进程切换 [0-9]+ms，触发至启动 [0-9]+ms' "$log"
 echo success >mode
 edit once
 until_ok grep -q '^Application exited: code 0' "$log"

@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.6"
+priv const VERSION: str = "0.1.7"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -42,13 +42,15 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     let current = ""
     let previous = ""
     let startup_deadline: u64 = 0
-    let output = ""
+    let output = "$dir/app-current"
+    let triggered: u64 = 0
+    let switching_at: u64 = 0
     let generation: u64 = 0
     let started: u64 = 0
     if options.verbose { log("Trigger: initial $task") }
     loop {
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
-        let wait_ms: u64 = if generation == 0 { 0 } else if state.switching || state.pending || job.is_some() || !previous.is_empty() { 25 } else { 100 }
+        let wait_ms = wait_for_events(state, job.is_some(), !previous.is_empty(), std.sys.Clock.now())
         collect(mut w, mut state, mut lock, mut cache, mut names, mut events, mut overflows, options, user, root, root_prefix, wait_ms)?
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
         let restore = false
@@ -60,7 +62,7 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
         if poll(mut app)? is .Some(status) && !state.switching {
             restore = !previous.is_empty() && !(status is .Code(0))
             log("Application exited: ${describe(status)}.")
-            std.sys.Fs.remove(current) ?? ()
+            if current != output || !(status is .Code(0)) { std.sys.Fs.remove(current) ?? () }
             if !restore && !previous.is_empty() { std.sys.Fs.remove(previous) ?? () }
             current = if restore { previous.clone() } else { "" }
             previous = ""
@@ -85,7 +87,8 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
                     previous = ""
                 }
                 state.switching = true
-                state.deadline = std.sys.Clock.now() + 2000000000
+                switching_at = std.sys.Clock.now()
+                state.deadline = switching_at + 2000000000
                 interrupt(mut app)
             }
         }
@@ -102,7 +105,11 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
             if start_app(mut app, output, options.args) {
                 previous = current.clone()
                 current = output.clone()
-                startup_deadline = std.sys.Clock.now() + STARTUP_NS
+                let launched = std.sys.Clock.now()
+                startup_deadline = launched + STARTUP_NS
+                if options.verbose {
+                    log("进程切换 ${(launched - switching_at) / 1000000}ms，触发至启动 ${(launched - triggered) / 1000000}ms")
+                }
                 restore = false
             } else {
                 std.sys.Fs.remove(output) ?? ()
@@ -121,8 +128,27 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
             if std.sys.Signals.try_recv(signals)?.is_some() { break }
             state.pending = false
             generation += 1
-            output = "$dir/app-$generation"
+            let preparing = std.sys.Clock.now()
+            triggered = if generation == 1 { preparing } else { state.changed }
+            // Keep the output in place for Blood's cache. Preserve the running
+            // version separately before any build can replace that output.
+            if current == output {
+                let snapshot = "$dir/app-backup-$generation"
+                if (try std.sys.Fs.copy_file_with(current, snapshot, std.sys.CopyOptions { overwrite: .FailIfExists })) is .Err(e) {
+                    log("无法保存上一版程序，已跳过本次构建。${e.kind.message()}")
+                    continue
+                }
+                if std.sys.which(snapshot, .BinaryOnly).is_none() {
+                    std.sys.Fs.remove(snapshot) ?? ()
+                    log("上一版程序的快照不可执行，已跳过本次构建。")
+                    continue
+                }
+                current = snapshot.clone()
+            }
             started = std.sys.Clock.now()
+            if options.verbose {
+                log("触发等待 ${(preparing - triggered) / 1000000}ms，快照 ${(started - preparing) / 1000000}ms")
+            }
             let child = launch(command(options, output))?
             log("$task ${child.pid()}")
             store_child(mut job, move child)

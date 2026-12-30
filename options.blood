@@ -1,7 +1,7 @@
 namespace reblood
 
 priv const USAGE: str = "Usage: reblood [init | update | uninstall] [-c FILE] [OPTIONS] [-- ARGS...]"
-priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 200ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          Show trigger reasons and build timings\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
+priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 50ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          显示触发原因和各阶段耗时\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
 
 priv fn valid_glob(value: str) -> bool {
     !value.is_empty() && !value.contains("\n") && !value.contains("\r") && value != "/"
@@ -22,7 +22,7 @@ priv struct Options {
     entry: str = "",
     args: Vec<str> = [],
     ignores: Vec<str> = [],
-    delay: u64 = 200000000,
+    delay: u64 = DEFAULT_DELAY_NS,
     testing: bool = false,
     verbose: bool = false,
     plain: bool = false,

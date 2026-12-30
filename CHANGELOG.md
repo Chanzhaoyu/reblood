@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.1.7](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.7)
+
+- Reuse a session-local output path for Blood's build cache and snapshot the running version for rollback.
+- Reduce the default save delay from 200 ms to 50 ms and shorten polling during builds and process switches. Explicit delays still apply.
+- Show wait, snapshot, build, switch and total time to launch with `--verbose`.
 - Build macOS ARM64 release archives on Linux with pinned Blood and Zig toolchains, removing the dependency on queued GitHub macOS runners.
 
 ## [0.1.6](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.6)

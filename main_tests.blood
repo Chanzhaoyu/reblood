@@ -7,8 +7,10 @@ test "default build is immediate and the last save resets the deadline" {
     assert !ready(s, 100)
     update(mut s, 100)
     update(mut s, 200)
-    assert !ready(s, 200000100)
-    assert ready(s, 200000200)
+    assert s.delay == 50000000
+    assert s.changed == 200
+    assert !ready(s, 50000100)
+    assert ready(s, 50000200)
 }
 
 test "application arguments preserve empty strings and spaces" {
@@ -231,4 +233,18 @@ test "root ignore changes only scan newly visible directories and reclassify del
         assert affected_cached(mut cache, mut names, root, "hidden", user, options, .Delete)
         assert affected_cached(mut cache, mut names, root, "closed", user, options, .Delete)
     }
+}
+
+test "event wait follows debounce deadlines without spinning behind a busy job" {
+    let s = Schedule {}
+    assert wait_for_events(s, false, false, 0) == 0
+    s.pending = false
+    assert wait_for_events(s, false, false, 10) == 100
+    update(mut s, 10)
+    assert wait_for_events(s, false, false, 10) == 50
+    assert wait_for_events(s, false, false, 50000009) == 1
+    assert wait_for_events(s, false, false, 50000010) == 0
+    assert wait_for_events(s, true, false, 50000010) == 10
+    s.switching = true
+    assert wait_for_events(s, false, false, 50000010) == 3
 }

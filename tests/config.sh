@@ -3,6 +3,7 @@ source "$(dirname "$0")/harness.sh" "$@"
 mkdir "$tmp/web"
 cd "$tmp/web"
 "$cli" init
+grep -Fx 'delay = "50ms"' .reblood.toml
 echo '# keep' >>.reblood.toml
 if "$cli" init; then exit 1; fi
 grep -q '# keep' .reblood.toml

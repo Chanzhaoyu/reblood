@@ -14,7 +14,7 @@ Run `reblood` in a [Blood](https://blood-lang.org/) project. Save a file to rebu
 ## Contents
 
 - [Installation](#installation) · [Homebrew](#homebrew) · [Shell](#shell) · [Project](#project) · [Releases](#releases)
-- [Quick start](#quick-start) · [Features](#features) · [Usage](#usage) · [Configuration](#configuration)
+- [Quick start](#quick-start) · [Performance](#performance) · [Features](#features) · [Usage](#usage) · [Configuration](#configuration)
 - [Update](#update) · [Uninstall](#uninstall) · [Q&A](#qa)
 
 ## Installation
@@ -67,8 +67,23 @@ reblood
 
 Save a `.blood` file to reload. Press Ctrl-C to stop.
 
+## Performance
+
+On a short URL service, the median time from saving a file to receiving the new server’s HTTP response fell from **1.60 s to 276 ms** for an unchanged save. Changing the response body still took about **1.74 s**.
+
+| Edit | Before · 200 ms debounce | v0.1.7 · 50 ms debounce | Change in median time |
+| --- | ---: | ---: | ---: |
+| Save unchanged | 1,598 ms | **276 ms** | 83% less |
+| Add a comment | 1,450 ms | **487 ms** | 66% less |
+| Change the homepage response | 1,738 ms | 1,747 ms | 0.5% more |
+
+ReBlood now builds to a stable path within each session so Blood can reuse cached output. Changes that produced a new executable still incurred compile and startup costs.
+
+Measured on an Apple M1 running macOS 27.2.1 and Blood 0.0.26. Both ReBlood builds used release mode and ran `blood build --dev`. Each column covers 4 unchanged saves, 4 comment edits and 12 response edits after warm-up. [All 47 measurements](docs/reload-v0.1.7.csv) include 7 additional runs with the new version at 200 ms. The baseline was [046684a](https://github.com/Chanzhaoyu/reblood/commit/046684ae4092abf0820d9431731ae5f6188b6b47).
+
 ## Features
 
+- Reuse one output path per session so Blood can reuse cached builds. Keep a separate copy for rollback.
 - Build while the current app runs. Discard outdated builds after rapid edits.
 - If a replacement cannot start or fails within 500 ms, try the previous build once with the same arguments.
 - Respect nested `.gitignore` files and skip `node_modules` by default.
@@ -79,7 +94,7 @@ Save a `.blood` file to reload. Press Ctrl-C to stop.
 ```sh
 reblood --test                         # Run tests on save
 reblood --entry demo.main -- --port 8080  # Pass arguments after --
-reblood --verbose                      # Show changes and timings
+reblood --verbose                      # Show wait, snapshot, build and switch times
 reblood --help                         # List all options
 ```
 
@@ -89,12 +104,12 @@ Run `reblood init` to create an optional `.reblood.toml`. For a web app, edit th
 
 ```toml
 [watch]
-delay = "200ms"
+delay = "50ms"
 exclude_dir = ["node_modules", "dist"]
 include_ext = ["html", "css", "js"]
 ```
 
-Restart to apply changes. Use `reblood -c web.toml` to load a different file. [All settings](docs/usage.md)
+The default debounce is 50 ms. Existing settings take precedence. Restart to apply changes. Use `reblood -c web.toml` to load a different file. [All settings](docs/usage.md)
 
 ## Update
 
