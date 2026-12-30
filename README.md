@@ -1,46 +1,97 @@
-# ReBlood
+# 🩸 ReBlood - Live reload for Blood apps
 
-Live reload for [Blood](https://blood-lang.org/). Save to rebuild. If compilation fails, the current app keeps running.
+[![Release](https://img.shields.io/github/v/release/Chanzhaoyu/reblood)](https://github.com/Chanzhaoyu/reblood/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Chanzhaoyu/reblood/total)](https://github.com/Chanzhaoyu/reblood/releases)
+[![CI](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chanzhaoyu/reblood/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Uninstall](https://img.shields.io/badge/Uninstall-555555)](#uninstall)
 
-[简体中文](README.zh-CN.md) · [Demo](docs/assets/demo.gif) · [Releases](https://github.com/Chanzhaoyu/reblood/releases/latest)
+**English** | [简体中文](README.zh-CN.md)
 
-## Install
+Run `reblood` in a [Blood](https://blood-lang.org/) project. Save a file to rebuild and restart your app. If compilation fails, the previous build keeps serving requests.
 
-### macOS · Apple Silicon, macOS 15+
+![The HTTP server keeps responding through a compile error and reloads after the fix.](docs/assets/demo.gif)
+
+## Contents
+
+- [Installation](#installation) · [Homebrew](#homebrew) · [Shell](#shell) · [Project](#project) · [Releases](#releases)
+- [Quick start](#quick-start) · [Features](#features) · [Usage](#usage) · [Configuration](#configuration)
+- [Update](#update) · [Uninstall](#uninstall) · [Q&A](#qa)
+
+## Installation
+
+Prebuilt binaries support macOS 15+ on Apple Silicon and Linux on x86_64 or arm64. Running your project requires `blood` on PATH.
+
+### Homebrew
+
+Add the Renora tap once.
 
 ```sh
 brew tap chanzhaoyu/renora https://github.com/Chanzhaoyu/reblood.git
+```
+
+**macOS** · Apple Silicon
+
+```sh
 brew install --cask chanzhaoyu/renora/reblood
 ```
 
-Intel Macs have no prebuilt package.
+**Linux** · Homebrew needs GCC. On Ubuntu, install `build-essential` first.
 
-### Linux · x86_64 and arm64
+```sh
+brew install --formula chanzhaoyu/renora/reblood
+```
+
+### Shell
+
+Install for the current user on macOS or Linux.
 
 ```sh
 curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The script also works on supported Macs. [Project install, Linux Homebrew and source builds](docs/install.md)
+### Project
+
+Run from your app directory. Use `./bin/reblood` in place of `reblood` below.
+
+```sh
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project
+./bin/reblood
+```
+
+### Releases
+
+[Download a binary](https://github.com/Chanzhaoyu/reblood/releases/latest) · [Verify checksums or build from source](docs/install.md)
 
 ## Quick start
 
-With `blood` on PATH, run this next to `package.blood` and save a source file. Press Ctrl-C to stop.
+Run this in the directory containing `package.blood`.
 
 ```sh
 reblood
 ```
 
+Save a `.blood` file to reload. Press Ctrl-C to stop.
+
+## Features
+
+- Build while the current app runs. Discard outdated builds after rapid edits.
+- Respect nested `.gitignore` files and skip `node_modules` by default.
+- Keep each session’s builds under `./tmp/` and clean them up on exit.
+
+## Usage
+
 ```sh
-reblood --test                     # Run tests on save
-reblood -- --port 8080             # Pass arguments to your app
-reblood -c web.toml                # Load a specific config
+reblood --test                         # Run tests on save
+reblood --entry demo.main -- --port 8080  # Pass arguments after --
+reblood --verbose                      # Show changes and timings
+reblood --help                         # List all options
 ```
 
 ## Configuration
 
-Run `reblood init` to create an optional `.reblood.toml`. To watch web assets, edit its `[watch]` section.
+Run `reblood init` to create an optional `.reblood.toml`. For a web app, edit the generated `[watch]` section.
 
 ```toml
 [watch]
@@ -49,10 +100,42 @@ exclude_dir = ["node_modules", "dist"]
 include_ext = ["html", "css", "js"]
 ```
 
-Restart to apply changes. [All settings](docs/usage.md)
+Restart to apply changes. Use `reblood -c web.toml` to load a different file. [All settings](docs/usage.md)
 
 ## Update
 
-Run `reblood update` or `./bin/reblood update` for a project install. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
+```sh
+reblood update
+```
 
-[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+For a project install, use `./bin/reblood update`. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
+
+## Uninstall
+
+Stop the watcher with Ctrl-C, then run the following command.
+
+```sh
+reblood uninstall
+```
+
+For project installs, use `./bin/reblood uninstall`. Check the path and type `y` to confirm or press Enter to cancel. Use `--yes` to skip confirmation in scripts. Homebrew installs use `brew uninstall`.
+
+**On v0.1.1 and earlier**, choose the command for your installation below.
+
+| Installed via | Command |
+| --- | --- |
+| Homebrew on macOS | `brew uninstall --cask chanzhaoyu/renora/reblood` |
+| Homebrew on Linux | `brew uninstall --formula chanzhaoyu/renora/reblood` |
+| Shell or source, default directory | `unlink "$HOME/.local/bin/reblood"` |
+| Project | `unlink ./bin/reblood` from the project root |
+| Manual download or custom directory | `unlink /path/to/reblood` using the actual executable path |
+
+These commands keep your project and `.reblood.toml`. If no other tools use this tap, you can also run `brew untap chanzhaoyu/renora`.
+
+## Q&A
+
+**Where is ReBlood installed?** Run `command -v reblood` to find the copy on PATH. For a project install, check `./bin/reblood`.
+
+**Will my browser refresh?** ReBlood restarts the server. Refresh your browser to see the changes.
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

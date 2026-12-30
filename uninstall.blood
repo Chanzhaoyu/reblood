@@ -1,0 +1,51 @@
+namespace reblood
+
+priv fn brew_kind(target: str) -> Option<str> {
+    if target.contains("/Caskroom/reblood/") { return .Some("--cask") }
+    if target.contains("/Cellar/reblood/") { return .Some("--formula") }
+    .None
+}
+
+priv fn run_brew(action: str, kind: str) -> u8 needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.argv_command(["brew", action.clone(), kind.clone(), "reblood"])
+    cmd.stdout = .Inherit
+    cmd.stderr = .Inherit
+    if std.sys.Process.run_status(cmd)?.status is .Code(0) { 0 } else { 1 }
+}
+
+priv fn confirm_uninstall() -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    log("确认卸载？[y/N]")
+    let input = std.bytes.Bytes.new()
+    let _ = std.sys.Stdio.read_in_max(mut input, 32)?
+    let answer = input.to_str() ?? ""
+    match answer.trim() {
+        "y" | "Y" | "yes" | "YES" => true,
+        _ => false,
+    }
+}
+
+priv fn uninstall_binary(yes: bool) -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let target = std.sys.Fs.resolve(std.sys.Process.self_path()?)?
+    let original = std.sys.Fs.stat(target)?
+    if !(original.kind is .File) { fail std.sys.io(.Invalid, target) }
+    let managed = brew_kind(target)
+    log("将卸载 $target，保留项目文件和配置。")
+    if managed is .Some(kind) {
+        let prefix = std.sys.Fs.resolve(execute(["brew", "--prefix"])?)?
+        let dir = if kind == "--cask" { "Caskroom" } else { "Cellar" }
+        if !target.starts_with("$prefix/$dir/reblood/") {
+            log("当前 Homebrew 与安装路径不匹配，已取消卸载。")
+            return 1
+        }
+        log("执行命令 brew uninstall $kind reblood")
+    }
+    if !yes && !confirm_uninstall()? { log("已取消卸载。"); return 0 }
+    if std.sys.Fs.stat(target)?.file_id() != original.file_id() {
+        log("程序文件已改变，已取消卸载。")
+        return 1
+    }
+    if managed is .Some(kind) { return run_brew("uninstall", kind)? }
+    std.sys.Fs.remove(target)?
+    log("已卸载 ReBlood。")
+    0
+}

@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.1"
+priv const VERSION: str = "0.1.2"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -133,6 +133,11 @@ pub fn main() -> u8 {
         }
         if options.help { std.sys.Stdio.write_out("$USAGE\n\n$HELP\n") ?? (); return 0 }
         if options.version { std.sys.Stdio.write_out("reblood $VERSION\n") ?? (); return 0 }
+        if options.uninstalling {
+            return try { uninstall_binary(options.yes)? } catch {
+                e => { log("卸载失败 ${e.path} ${e.kind.message()}"); 1 },
+            }
+        }
         if options.updating {
             return try { update_binary()? } catch {
                 e => { log("更新失败 ${e.path} ${e.kind.message()}"); 1 },

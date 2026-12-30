@@ -7,7 +7,7 @@
 3. 确定公开发布后，用下面的命令在同一个远程标签上启动发布。该操作重新运行测试和打包，发布本次构建的附件。版本号以实际标签为准。
 
 ```sh
-gh workflow run release.yml --ref v0.1.1 -f publish=true
+gh workflow run release.yml --ref v0.1.2 -f publish=true
 ```
 
 发布任务使用 `contents: write` 创建 GitHub Release。若它是最新版，工作流还会把 Linux Formula 和 macOS Cask 提交到默认分支的 `Formula/reblood.rb` 和 `Casks/reblood.rb`。配方中的三组 SHA-256 均来自本次归档。本仓库直接用作 Homebrew tap，安装命令见[安装说明](../install.md)。

@@ -30,10 +30,10 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ## Releases / 发布包
 
-[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.1:
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.2:
 
 ```sh
-archive=reblood-0.1.1-macos-arm64.tar.gz
+archive=reblood-0.1.2-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version
@@ -57,3 +57,9 @@ export PATH="$HOME/.local/bin:$PATH"
 `reblood update` updates the executable you run. It delegates Homebrew installs to `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
 
 项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。已发布的 v0.1.0 尚无此命令，请重新运行原安装脚本或用 Homebrew 升级。
+
+## Uninstall / 卸载
+
+Run `reblood uninstall` or `./bin/reblood uninstall` to remove the copy you launched. The command resolves symlinks and shows the target before asking for confirmation. Use `-y` or `--yes` to skip the prompt.
+
+独立安装只删除当前程序的实际文件，手动创建的符号链接会保留。Homebrew 安装交给对应的 Cask 或 Formula 卸载。项目、配置文件和 Homebrew tap 均保留。v0.1.1 及更早版本请使用[手动卸载命令](../README.zh-CN.md#卸载)。

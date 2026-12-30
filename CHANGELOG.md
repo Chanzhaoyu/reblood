@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.2)
+
+- Add `reblood uninstall` with confirmation, Homebrew support and a `--yes` option for scripts.
+
 ## [0.1.1](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.1)
 
 - Add `reblood update` for standalone binaries and Homebrew installations.

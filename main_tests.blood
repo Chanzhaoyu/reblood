@@ -94,3 +94,15 @@ test "update accepts stable versions only and never downgrades" {
     assert parse(["update", "--test"]).is_none()
     assert parse(["update", "--", "arg"]).is_none()
 }
+
+test "uninstall accepts only confirmation flags and no target path" {
+    let .Some(o) = parse(["uninstall"]) else { assert false; return }
+    assert o.uninstalling && !o.yes
+    for flag in ["-y", "--yes"] {
+        let .Some(confirmed) = parse(["uninstall", flag.clone()]) else { assert false; return }
+        assert confirmed.uninstalling && confirmed.yes
+    }
+    assert parse(["uninstall", "--yes", "another-file"]).is_none()
+    assert parse(["uninstall", "--test"]).is_none()
+    assert parse(["--yes"]).is_none()
+}

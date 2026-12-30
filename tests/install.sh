@@ -115,15 +115,29 @@ reject() {
 tar -xOzf "$site/$archive" reblood | cmp - "$tmp/project/bin/reblood"
 HOME="$tmp/home" sh -s -- <"$assets/install.sh"
 [[ $("$tmp/home/.local/bin/reblood" --version) == "reblood $version" ]]
-unlink "$tmp/home/.local/bin/reblood"
+installed="$tmp/home/.local/bin/reblood"
+"$installed" uninstall </dev/null
+printf 'n\n' | "$installed" uninstall
+[[ -x $installed ]]
+printf 'y\n' | "$installed" uninstall
 [[ ! -e $tmp/home/.local/bin/reblood ]]
-echo 'PASS: fresh install and uninstall'
+(
+    cd "$tmp/project"
+    echo 'invalid config' >.reblood.toml
+    touch bin/keep
+    ./bin/reblood uninstall --yes
+    [[ ! -e bin/reblood && -e bin/keep ]]
+    grep -Fx 'invalid config' .reblood.toml
+)
+echo 'PASS: fresh install, cancellation, confirmation and project cleanup'
 mkdir -p "$dest"
 cp "$tmp/old/reblood" "$tool"
 # A package manager owns these files. Updates must go through it.
 cat >"$tmp/download/brew" <<'SH'
 #!/bin/sh
+if [ "$1" = --prefix ]; then echo "$TEST_PREFIX"; exit 0; fi
 printf '%s\n' "$*" >"$BREW_LOG"
+exit "${BREW_STATUS:-0}"
 SH
 chmod +x "$tmp/download/brew"
 for kind in Cellar Caskroom; do
@@ -134,6 +148,11 @@ for kind in Cellar Caskroom; do
     flag=--formula
     if [[ $kind == Caskroom ]]; then flag=--cask; fi
     grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
+    if TEST_PREFIX="$tmp/other" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y; then exit 1; fi
+    grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
+    TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y
+    grep -Fx "uninstall $flag reblood" "$tmp/brew.log"
+    if BREW_STATUS=1 TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y; then exit 1; fi
     cmp "$managed/reblood" "$tmp/old/reblood"
 done
 # Run the update from outside its installation directory, through a symlink.
@@ -182,6 +201,19 @@ tar -xOzf "$site/$archive" reblood | cmp - "$tool"
 [[ -z $(find "$dest" -name '.reblood-install.*') ]]
 echo 'PASS: verified upgrade and byte-for-byte match'
 PATH=${PATH#*:} bash tests/http.sh "$tool"
-unlink "$tool"
+python3 - "$tool" <<'PYTEST'
+from pathlib import Path
+import subprocess, sys
+tool = Path(sys.argv[1])
+with subprocess.Popen([tool, "uninstall"], stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+    assert str(tool.resolve()) in child.stderr.readline()
+    assert "[y/N]" in child.stderr.readline()
+    original = tool.rename(tool.with_suffix(".old"))
+    tool.write_text("replacement")
+    child.communicate("y\n", timeout=10)
+    assert child.returncode != 0 and tool.read_text() == "replacement"
+    original.replace(tool)
+PYTEST
+"$tool" uninstall -y
 [[ ! -e $tool ]]
 echo 'PASS: HTTP reload through the installed binary and final uninstall'
