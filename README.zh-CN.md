@@ -7,55 +7,24 @@
 
 [English](README.md) | **简体中文**
 
-在 [Blood](https://blood-lang.org/) 项目中运行 `reblood`，保存文件后自动构建并重启应用。编译失败时，旧进程继续响应请求。
+ReBlood 监听 [Blood](https://blood-lang.org/) 项目的文件变化。保存后自动构建，构建成功后重启应用。编译失败时，旧进程继续运行。
 
 ![编译出错时 HTTP 服务仍可访问，修复后自动重载。](docs/assets/demo.gif)
 
 ## 目录
 
-- [安装](#安装) · [Homebrew](#homebrew) · [Shell](#shell) · [项目内安装](#项目内安装) · [手动下载](#手动下载)
+- [安装](#安装)
 - [快速开始](#快速开始) · [重载性能](#重载性能) · [特性](#特性) · [用法](#用法) · [配置](#配置)
 - [更新](#更新) · [卸载](#卸载) · [常见问题](#常见问题)
 
 ## 安装
 
-预编译包支持 macOS 15 及以上的 Apple Silicon 机型，以及 Linux x86_64 和 arm64。运行项目需要终端能找到 `blood`。
+ReBlood 需要在 `PATH` 中找到 `blood`。预编译包支持 macOS 15 及以上的 Apple Silicon 机型，以及 Linux x86_64 和 arm64。
 
-### Homebrew
-
-**macOS** · Apple Silicon
-
-```sh
-brew install --cask chanzhaoyu/tap/reblood
-```
-
-**Linux** · Homebrew 需要 GCC，Ubuntu 可先安装 `build-essential`。
-
-```sh
-brew install --formula chanzhaoyu/tap/reblood
-```
-
-### Shell
-
-在 macOS 或 Linux 上安装到当前用户目录。
-
-```sh
-curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-### 项目内安装
-
-在应用目录执行。后续命令中的 `reblood` 换成 `./bin/reblood`。
-
-```sh
-curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project
-./bin/reblood
-```
-
-### 手动下载
-
-[下载预编译包](https://github.com/Chanzhaoyu/reblood/releases/latest) · [校验文件或从源码构建](docs/install.md)
+- [Homebrew 安装](docs/install.md#homebrew)
+- [脚本安装与项目内安装](docs/install.md#shell)
+- [下载发布包](https://github.com/Chanzhaoyu/reblood/releases/latest)与[校验文件](docs/install.md#releases--发布包)
+- [从源码构建](docs/install.md#source--源码)
 
 ## 快速开始
 
@@ -69,17 +38,17 @@ reblood
 
 ## 重载性能
 
-在短链服务上，从保存文件到收到新进程的 HTTP 响应，原样保存的耗时中位数从 **1.60 秒降到 276 毫秒**。修改首页响应内容时，重载仍需约 **1.74 秒**。
+下表为保存文件到收到重启后应用首次 HTTP 响应的耗时中位数，包含防抖、编译和启动时间。
 
-| 操作 | 优化前 · 防抖 200 毫秒 | v0.1.7 · 防抖 50 毫秒 | 中位耗时变化 |
+| 操作 | 基线（防抖 200 毫秒） | v0.1.7（防抖 50 毫秒） | 每版测试次数 |
 | --- | ---: | ---: | ---: |
-| 原样保存 | 1,598 毫秒 | **276 毫秒** | 减少 83% |
-| 添加注释 | 1,450 毫秒 | **487 毫秒** | 减少 66% |
-| 修改首页响应内容 | 1,738 毫秒 | 1,747 毫秒 | 增加 0.5% |
+| 原样保存 | 1,598 毫秒 | 276 毫秒 | 4 |
+| 添加注释 | 1,450 毫秒 | 487 毫秒 | 4 |
+| 修改 HTTP 响应内容 | 1,738 毫秒 | 1,747 毫秒 | 12 |
 
-ReBlood 在同一会话中使用固定输出路径，便于 Blood 复用缓存。修改内容需要生成新可执行文件时，编译和首次启动仍占用大部分时间。
+两个版本均在 macOS arm64 上使用 Blood 0.0.26 执行 `blood build --dev`。耗时下降主要集中在可复用缓存的场景。修改响应内容时，两版耗时接近。
 
-测试环境为 Apple M1、macOS 27.2.1、Blood 0.0.26。两个版本的 ReBlood 均以 release 模式构建，均调用 `blood build --dev`。预热后，每版分别测量 4 次原样保存、4 次注释修改和 12 次响应内容修改。[全部 47 次原始记录](docs/reload-v0.1.7.csv)还包括新版保留 200 毫秒防抖的 7 次对照测试。优化前的基线为 [046684a](https://github.com/Chanzhaoyu/reblood/commit/046684ae4092abf0820d9431731ae5f6188b6b47)。
+[原始记录](docs/reload-v0.1.7.csv)包含表中的 40 次测试和新版使用 200 毫秒防抖的 7 次对照测试。基线提交为 `046684a`。
 
 ## 特性
 
@@ -133,13 +102,13 @@ reblood uninstall
 
 | 安装方式 | 卸载命令 |
 | --- | --- |
-| macOS Homebrew | `brew uninstall --cask chanzhaoyu/tap/reblood` |
-| Linux Homebrew | `brew uninstall --formula chanzhaoyu/tap/reblood` |
+| macOS Homebrew | `brew uninstall --cask reblood` |
+| Linux Homebrew | `brew uninstall --formula reblood` |
 | Shell 或源码安装到默认目录 | `unlink "$HOME/.local/bin/reblood"` |
 | 项目内安装 | 在项目根目录执行 `unlink ./bin/reblood` |
 | 手动下载或自定义目录 | 把 `unlink /path/to/reblood` 中的路径换成实际程序路径 |
 
-以上命令会保留项目和 `.reblood.toml`。如果没有其他工具使用该 tap，还可以运行 `brew untap chanzhaoyu/tap`。
+以上命令会保留项目和 `.reblood.toml`。
 
 ## 常见问题
 

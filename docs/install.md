@@ -13,6 +13,15 @@ ReBlood 通过独立的 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/
 
 Linux Homebrew needs GCC. On Ubuntu, install `build-essential` first.
 
+## Shell
+
+Install for the current user on macOS or Linux. 在 macOS 或 Linux 上安装到当前用户目录。
+
+```sh
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
 ## Project / 当前项目
 
 Run from the app directory. No changes to `package.blood` are needed.

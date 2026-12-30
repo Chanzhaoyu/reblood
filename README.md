@@ -7,55 +7,24 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Run `reblood` in a [Blood](https://blood-lang.org/) project. Save a file to rebuild and restart your app. If compilation fails, the previous build keeps serving requests.
+ReBlood watches [Blood](https://blood-lang.org/) projects and rebuilds the application on save. A successful build restarts the application. If compilation fails, the previous process keeps running.
 
 ![The HTTP server keeps responding through a compile error and reloads after the fix.](docs/assets/demo.gif)
 
 ## Contents
 
-- [Installation](#installation) · [Homebrew](#homebrew) · [Shell](#shell) · [Project](#project) · [Releases](#releases)
+- [Installation](#installation)
 - [Quick start](#quick-start) · [Performance](#performance) · [Features](#features) · [Usage](#usage) · [Configuration](#configuration)
 - [Update](#update) · [Uninstall](#uninstall) · [Q&A](#qa)
 
 ## Installation
 
-Prebuilt binaries support macOS 15+ on Apple Silicon and Linux on x86_64 or arm64. Running your project requires `blood` on PATH.
+ReBlood requires `blood` on `PATH`. Prebuilt binaries are available for macOS 15+ on Apple Silicon and Linux on x86_64 or arm64.
 
-### Homebrew
-
-**macOS** · Apple Silicon
-
-```sh
-brew install --cask chanzhaoyu/tap/reblood
-```
-
-**Linux** · Homebrew needs GCC. On Ubuntu, install `build-essential` first.
-
-```sh
-brew install --formula chanzhaoyu/tap/reblood
-```
-
-### Shell
-
-Install for the current user on macOS or Linux.
-
-```sh
-curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-### Project
-
-Run from your app directory. Use `./bin/reblood` in place of `reblood` below.
-
-```sh
-curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project
-./bin/reblood
-```
-
-### Releases
-
-[Download a binary](https://github.com/Chanzhaoyu/reblood/releases/latest) · [Verify checksums or build from source](docs/install.md)
+- [Homebrew installation](docs/install.md#homebrew)
+- [Shell installer and project-local installation](docs/install.md#shell)
+- [Release downloads](https://github.com/Chanzhaoyu/reblood/releases/latest) and [checksum verification](docs/install.md#releases--发布包)
+- [Build from source](docs/install.md#source--源码)
 
 ## Quick start
 
@@ -69,17 +38,17 @@ Save a `.blood` file to reload. Press Ctrl-C to stop.
 
 ## Performance
 
-On a short URL service, the median time from saving a file to receiving the new server’s HTTP response fell from **1.60 s to 276 ms** for an unchanged save. Changing the response body still took about **1.74 s**.
+The table shows median time from saving a file to receiving the first HTTP response from the restarted application. It includes debounce, compilation and startup.
 
-| Edit | Before · 200 ms debounce | v0.1.7 · 50 ms debounce | Change in median time |
+| Edit | Baseline (200 ms debounce) | v0.1.7 (50 ms debounce) | Runs per build |
 | --- | ---: | ---: | ---: |
-| Save unchanged | 1,598 ms | **276 ms** | 83% less |
-| Add a comment | 1,450 ms | **487 ms** | 66% less |
-| Change the homepage response | 1,738 ms | 1,747 ms | 0.5% more |
+| Save without changes | 1,598 ms | 276 ms | 4 |
+| Add a comment | 1,450 ms | 487 ms | 4 |
+| Change the HTTP response body | 1,738 ms | 1,747 ms | 12 |
 
-ReBlood now builds to a stable path within each session so Blood can reuse cached output. Changes that produced a new executable still incurred compile and startup costs.
+Both builds used `blood build --dev` with Blood 0.0.26 on macOS arm64. The largest reductions occurred when Blood could reuse cached output. Response body edits showed little change.
 
-Measured on an Apple M1 running macOS 27.2.1 and Blood 0.0.26. Both ReBlood builds used release mode and ran `blood build --dev`. Each column covers 4 unchanged saves, 4 comment edits and 12 response edits after warm-up. [All 47 measurements](docs/reload-v0.1.7.csv) include 7 additional runs with the new version at 200 ms. The baseline was [046684a](https://github.com/Chanzhaoyu/reblood/commit/046684ae4092abf0820d9431731ae5f6188b6b47).
+[Raw measurements](docs/reload-v0.1.7.csv) include the 40 runs above and 7 additional runs with v0.1.7 at 200 ms. The baseline was commit `046684a`.
 
 ## Features
 
@@ -129,22 +98,22 @@ reblood uninstall
 
 For project installs, use `./bin/reblood uninstall`. Check the path and type `y` to confirm or press Enter to cancel. Use `--yes` to skip confirmation in scripts. Homebrew installs use `brew uninstall`.
 
-**On v0.1.1 and earlier**, choose the command for your installation below.
+For v0.1.1 and earlier, use the command for the installation method.
 
 | Installed via | Command |
 | --- | --- |
-| Homebrew on macOS | `brew uninstall --cask chanzhaoyu/tap/reblood` |
-| Homebrew on Linux | `brew uninstall --formula chanzhaoyu/tap/reblood` |
+| Homebrew on macOS | `brew uninstall --cask reblood` |
+| Homebrew on Linux | `brew uninstall --formula reblood` |
 | Shell or source, default directory | `unlink "$HOME/.local/bin/reblood"` |
 | Project | `unlink ./bin/reblood` from the project root |
 | Manual download or custom directory | `unlink /path/to/reblood` using the actual executable path |
 
-These commands keep your project and `.reblood.toml`. If no other tools use this tap, you can also run `brew untap chanzhaoyu/tap`.
+Uninstalling leaves the project and `.reblood.toml` intact.
 
 ## Q&A
 
 **Where is ReBlood installed?** Run `command -v reblood` to find the copy on PATH. For a project install, check `./bin/reblood`.
 
-**Will my browser refresh?** ReBlood restarts the server. Refresh your browser to see the changes.
+**Does ReBlood refresh the browser?** ReBlood restarts the server. Browser refresh is manual.
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
