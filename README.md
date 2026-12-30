@@ -35,8 +35,11 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ```sh
 brew tap chanzhaoyu/reblood https://github.com/Chanzhaoyu/reblood.git
-brew install --cask chanzhaoyu/reblood/reblood     # macOS
-brew install --formula chanzhaoyu/reblood/reblood  # Linux
+if [ "$(uname -s)" = Darwin ]; then
+  brew install --cask chanzhaoyu/reblood/reblood
+else
+  brew install --formula chanzhaoyu/reblood/reblood
+fi
 ```
 
 ## Quick start
