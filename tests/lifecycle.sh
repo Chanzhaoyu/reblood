@@ -103,7 +103,8 @@ first=$pid
 output=$(sed -n 's/^built //p' "$log" | tail -1)
 [[ $output == */app-current ]]
 # A failed snapshot must leave the running version and prior files intact.
-collision=${output%/*}/app-backup-2
+builds=$(grep -c "^build [0-9]" "$log")
+collision=${output%/*}/app-backup-$((builds + 1))
 echo keep >"$collision"
 edit blocked
 until_ok grep -q '^无法保存上一版程序' "$log"
