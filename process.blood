@@ -2,6 +2,7 @@ namespace reblood
 
 // ProcSys.kill discards errno. Only ESRCH confirms that no group remains.
 priv extern service Groups {
+    @target(os: "linux", os: "macos")
     fn signal(pid: i32, sig: i32) -> i32 fails { std.os.Errno } = "kill"
 }
 
@@ -20,6 +21,7 @@ priv fn describe(status: std.sys.Exit) -> str {
 }
 
 priv fn gone(pid: i32) -> bool needs { Groups, std.sys.Clock, std.sys.Stdio } {
+    if std.os.target() is .Windows { return true }
     if pid > 1 {
         let deadline = std.sys.Clock.now() + 5000000000
         let pause_ms: i64 = 1
@@ -39,6 +41,8 @@ priv fn gone(pid: i32) -> bool needs { Groups, std.sys.Clock, std.sys.Stdio } {
 
 priv fn stop(move slot: Option<std.sys.IoChild>, action: str) -> bool needs { Groups, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
     let .Some(child) = slot else { return true }
+    // own_group gives each Windows child a Job Object. abort reaps its tree.
+    if std.os.target() is .Windows { child.abort(); return true }
     let pid = child.pid().to_i32()
     if action == "interrupt" {
         if pid > 1 && (child.try_wait() ?? .Some(.Unknown)).is_none() {
@@ -87,6 +91,7 @@ priv fn store_child(mut slot: Option<std.sys.IoChild>, move child: std.sys.IoChi
 priv fn interrupt(mut slot: Option<std.sys.IoChild>) needs { Groups, std.sys.Process } {
     let .Some(child) = std.mem.replace(mut slot, .None) else { return }
     let pid = child.pid().to_i32()
+    if std.os.target() is .Windows { child.abort(); return }
     if pid > 1 { let _ = Groups.signal(-pid, 2) ?? -1 }
     store_child(mut slot, move child)
 }

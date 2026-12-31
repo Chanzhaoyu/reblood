@@ -42,12 +42,12 @@ git tag -a "$tag" -m "ReBlood $tag" &&
   git push origin "refs/tags/$tag"
 ```
 
-打开 [Release ReBlood](https://github.com/Chanzhaoyu/reblood/actions/workflows/release.yml)，查看该标签对应的运行。三个平台的 `package` 全部通过后，工作流依次执行 `assemble` 和 `publish`，无需手动启动发布任务。
+打开 [Release ReBlood](https://github.com/Chanzhaoyu/reblood/actions/workflows/release.yml)，查看该标签对应的运行。`package` 和 `windows` 的四个平台构建全部通过后，工作流依次执行 `assemble` 和 `publish`，无需手动启动发布任务。
 
 ## 3. 核对发布结果
 
 - [ ] 在 [GitHub Releases](https://github.com/Chanzhaoyu/reblood/releases) 确认标签和发布说明正确。可用 `gh release view "$tag"` 查看详情。
-- [ ] 确认六个附件齐全，包括三个平台的归档、`install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。可在临时目录下载并核对全部五项校验值。
+- [ ] 确认七个附件齐全，包括四个平台的归档、`install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。可在临时目录下载并核对全部六项校验值。
 
   ```sh
   assets=$(mktemp -d) &&

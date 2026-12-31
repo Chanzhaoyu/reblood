@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify three platform archives and write the combined release checksum list.
+# Verify four platform archives and write the combined release checksum list.
 set -euo pipefail
 die() { echo "assemble: $*" >&2; exit 1; }
 [[ $# == 1 ]] || die 'Usage: bash scripts/assemble-release.sh STAGING_DIR'
@@ -12,11 +12,13 @@ dir=$1
 [[ -f "$dir/install.sh" && ! -L "$dir/install.sh" ]] || die 'Missing or invalid installer'
 sh scripts/release-installer.sh "$version" | cmp - "$dir/install.sh" || die 'Installer differs from the source tree'
 files=()
-for host in macos-arm64 linux-x86_64 linux-arm64; do
+for host in macos-arm64 linux-x86_64 linux-arm64 windows-x86_64; do
+  binary=reblood
+  if [[ $host == windows-x86_64 ]]; then binary=reblood.exe; fi
   archive="reblood-$version-$host.tar.gz"
   [[ -f "$dir/$archive" && ! -L "$dir/$archive" ]] || die "Missing or invalid $archive"
   entries=$(tar -tzf "$dir/$archive" | LC_ALL=C sort | tr '\n' ' ')
-  [[ $entries == 'LICENSE reblood ' ]] || die "Unexpected archive contents for $host: $entries"
+  [[ $entries == "LICENSE $binary " ]] || die "Unexpected archive contents for $host: $entries"
   tar -xOzf "$dir/$archive" LICENSE | cmp - LICENSE || die "Unexpected license for $host"
   files+=("$archive")
 done
@@ -25,7 +27,7 @@ template="$PWD/docs/release/reblood.rb.in"
 cd "$dir"
 # The publish job uploads every *.tar.gz in this directory.
 archives=(*.tar.gz)
-[[ ${#archives[@]} == 3 ]] || die 'Unexpected extra archive'
+[[ ${#archives[@]} == 4 ]] || die 'Unexpected extra archive'
 for output in SHA256SUMS.txt reblood.rb; do
   [[ ! -L $output && ( ! -e $output || -f $output ) ]] || die "Invalid output: $output"
 done

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 version=$(awk -F'"' '/^[[:space:]]*version:/ {print $2}' package.blood)
-hosts=(macos-arm64 linux-x86_64 linux-arm64)
+hosts=(macos-arm64 linux-x86_64 linux-arm64 windows-x86_64)
 make_dir() {
     mkdir -p "$1"
     sh scripts/release-installer.sh "$version" >"$1/install.sh"
@@ -13,7 +13,9 @@ make_dir() {
         printf 'native %s binary\n' "$host" >"$tmp/reblood"
         chmod 755 "$tmp/reblood"
         cp LICENSE "$tmp/LICENSE"
-        tar -czf "$1/reblood-$version-$host.tar.gz" -C "$tmp" reblood LICENSE
+        binary=reblood
+        if [[ $host == windows-x86_64 ]]; then binary=reblood.exe; cp "$tmp/reblood" "$tmp/$binary"; fi
+        tar -czf "$1/reblood-$version-$host.tar.gz" -C "$tmp" "$binary" LICENSE
     done
 }
 reject() {
@@ -23,20 +25,25 @@ reject() {
 }
 make_dir "$tmp/good"
 bash scripts/assemble-release.sh "$tmp/good" >"$tmp/log"
-[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 6 ]]
+[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 7 ]]
 sh scripts/homebrew-cask.sh "$tmp/good/reblood.rb" >"$tmp/cask.rb"
 grep -Fq "version \"$version\"" "$tmp/cask.rb"
 for host in "${hosts[@]}"; do
     archive=reblood-$version-$host.tar.gz
     hash=$(awk -v file="$archive" '$2 == file { print $1 }' "$tmp/good/SHA256SUMS.txt")
+    if [[ $host == windows-x86_64 ]]; then
+        [[ $(tar -tzf "$tmp/good/$archive" | LC_ALL=C sort | tr '\n' ' ') == 'LICENSE reblood.exe ' ]]
+        [[ -n $hash ]]
+        continue
+    fi
     if [[ $host == macos-arm64 ]]; then grep -Fq "sha256 \"$hash\"" "$tmp/cask.rb"; fi
     grep -Fq "/v$version/$archive" "$tmp/good/reblood.rb"
     grep -Fq "sha256 \"$hash\"" "$tmp/good/reblood.rb"
     [[ $(tar -tzf "$tmp/good/$archive" | LC_ALL=C sort | tr '\n' ' ') == 'LICENSE reblood ' ]]
     [[ $(grep -c "  $archive\$" "$tmp/good/SHA256SUMS.txt") == 1 ]]
 done
-[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 5 ]]
-echo 'PASS: three independent archives and relative combined checksums'
+[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 6 ]]
+echo 'PASS: four independent archives and relative combined checksums'
 
 cp -R "$tmp/good" "$tmp/missing"
 rm "$tmp/missing/reblood-$version-linux-arm64.tar.gz"

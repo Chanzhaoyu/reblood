@@ -2,6 +2,22 @@
 
 Release binaries support macOS 15+ on Apple Silicon and Linux on arm64 or x86_64. Run `uname -m` to check your architecture. ReBlood uses the Blood CLI on PATH.
 
+## Windows
+
+Native Windows 10/11 x86-64 support is experimental. Install [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26) on PATH and follow the [Windows toolchain guide](https://github.com/anomalyco/blood/blob/v0.0.26/docs/windows-bootstrap.md) for LLVM, Visual Studio C++ Build Tools and the Windows SDK. In an x64 developer PowerShell, build from the ReBlood repository root and start the watcher in your app directory.
+
+```powershell
+blood pkg fetch
+blood --frozen build --release -o reblood.exe
+$reblood = (Resolve-Path .\reblood.exe).Path
+Set-Location 'C:\projects\my-app'
+& $reblood
+```
+
+When a release includes `reblood-<version>-windows-x86_64.tar.gz`, compare its `Get-FileHash` SHA-256 digest with `SHA256SUMS.txt` and extract it with `tar.exe -xzf`. Put `reblood.exe` on PATH. Use forward slashes in relative paths and globs. Reload terminates the managed process tree immediately. Exit ReBlood before replacing or deleting the executable. The shell installer, `update` and `uninstall` commands below apply to macOS and Linux.
+
+Windows 原生支持处于实验阶段。按上面的命令从源码构建，将示例路径换成应用目录。配置中的相对路径和匹配规则使用 `/`。重载时会直接终止受管进程树，应用没有收到 Unix 中断信号后的清理时间。更新或卸载前先退出所有实例，再替换或删除 `reblood.exe`。
+
 ## Homebrew
 
 ReBlood 通过独立的 [Chanzhaoyu/homebrew-tap](https://github.com/Chanzhaoyu/homebrew-tap) 分发，直接运行安装命令即可。此前通过 `chanzhaoyu/renora` 安装的用户可先执行 `brew uninstall` 和 `brew untap chanzhaoyu/renora` 后切换。

@@ -42,6 +42,10 @@ priv fn lock_text() -> str needs { std.sys.Fs } {
     std.sys.Fs.read_text("package.lock") ?? ""
 }
 
+priv fn project_path(path: str) -> str {
+    if std.os.windows() { path.replace("\\", "/") } else { path.clone() }
+}
+
 priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cache: FilterCache, mut names: Set<str>, mut events: Vec<watch.Event>, mut overflows: Vec<watch.Overflow>, options: Options, user: walk.Ignore, root: str, root_prefix: str, wait_ms: u64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Stdio } fails { std.sys.IoError } {
     events.clear()
     let _ = w.next_batch(mut events, wait_ms)?
@@ -60,8 +64,9 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
         fail std.sys.io(.Invalid, root)
     }
     for event in events {
-        if event.path.len() <= root_prefix.len() || !event.path.starts_with(root_prefix) { continue }
-        let rel = event.path[root_prefix.len()..event.path.len()].clone()
+        let path = project_path(event.path)
+        if path.len() <= root_prefix.len() || !path.starts_with(root_prefix) { continue }
+        let rel = path[root_prefix.len()..path.len()].clone()
         if !affected_cached(mut cache, mut names, root, rel, user, options, event.kind) { continue }
         if rel == "package.lock" {
             let latest = lock_text()

@@ -37,7 +37,7 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     let _ = scan_cached(mut cache, mut names, root, "", user, options)
     let events: Vec<watch.Event> = []
     let overflows: Vec<watch.Overflow> = []
-    let root_prefix = "$root/"
+    let root_prefix = if root.ends_with("/") { root.clone() } else { "$root/" }
     let lock = lock_text()
     let current = ""
     let previous = ""
@@ -132,7 +132,10 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
             triggered = if generation == 1 { preparing } else { state.changed }
             // Keep the output in place for Blood's cache. Preserve the running
             // version separately before any build can replace that output.
-            if current == output {
+            if std.os.windows() {
+                // Windows locks an active executable. Keep it intact for rollback.
+                output = "$dir/app-$generation.exe"
+            } else if current == output {
                 let snapshot = "$dir/app-backup-$generation"
                 if (try std.sys.Fs.copy_file_with(current, snapshot, std.sys.CopyOptions { overwrite: .FailIfExists })) is .Err(e) {
                     log("无法保存上一版程序，已跳过本次构建。${e.kind.message()}")
@@ -170,7 +173,7 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
     }
     let signals = std.sys.Signals.open([.Int, .Term])?
     defer std.sys.Signals.close(move signals) ?? ()
-    let root = std.sys.Fs.resolve(".")?
+    let root = project_path(std.sys.Fs.resolve(".")?)
     let base = root.clone()
     for part in options.tmp_dir.split("/") {
         base.push("/$part")
@@ -201,6 +204,10 @@ pub fn main() -> u8 {
         }
         if options.help { std.sys.Stdio.write_out("$USAGE\n\n$HELP\n") ?? (); return 0 }
         if options.version { std.sys.Stdio.write_out("reblood $VERSION\n") ?? (); return 0 }
+        if std.os.windows() && (options.updating || options.uninstalling) {
+            log("请先退出所有 ReBlood 实例，再手动替换或删除 reblood.exe。")
+            return 1
+        }
         if options.uninstalling {
             return try { uninstall_binary(options.yes)? } catch {
                 e => { log("Uninstall failed: ${e.path}: ${e.kind.message()}"); 1 },

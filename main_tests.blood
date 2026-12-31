@@ -248,3 +248,16 @@ test "event wait follows debounce deadlines without spinning behind a busy job" 
     s.switching = true
     assert wait_for_events(s, false, false, 50000010) == 3
 }
+
+test "watch paths use the same separators as project filters" {
+    let path = "C:\\项目 dir\\src\\main.blood"
+    if std.os.windows() {
+        assert project_path(path) == "C:/项目 dir/src/main.blood"
+        assert !safe_path("C:/tmp")
+        assert !safe_path(".. /tmp")
+        assert !safe_path("tmp:stream")
+    } else {
+        assert project_path(path) == path
+    }
+    assert safe_path("build/tmp")
+}

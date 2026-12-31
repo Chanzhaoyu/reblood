@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add experimental native Windows x86-64 support for watching projects, restarting apps and running tests. Windows uses a separate executable per build and terminates the managed Job Object on reload.
+- Build and test a Windows archive in CI. Windows users update or uninstall manually.
+
 ## [0.1.7](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.7)
 
 - Reuse a session-local output path for Blood's build cache and snapshot the running version for rollback.

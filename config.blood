@@ -42,8 +42,10 @@ priv fn init_config(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
 }
 
 priv fn safe_path(path: str) -> bool {
+    if std.os.windows() && path.contains(":") { return false }
     if path.is_empty() || path.contains("\n") || path.contains("\r") || path.contains("\\") || path.contains("*") || path.contains("?") || path.contains("[") { return false }
     for part in path.split("/") {
+        if std.os.windows() && (part.ends_with(".") || part.ends_with(" ")) { return false }
         if part.is_empty() || part == "." || part == ".." || part == ".git" || part == ".blood" { return false }
     }
     true

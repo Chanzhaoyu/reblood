@@ -7,6 +7,8 @@ permissions:
   contents: read
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
   package:
     name: Package ${{ matrix.host }}
     strategy:
@@ -47,7 +49,7 @@ jobs:
           retention-days: 14
   assemble:
     name: Assemble release candidates
-    needs: package
+    needs: [package, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
