@@ -2,17 +2,17 @@
 # Isolated CI installation. Do not change the developer's default toolchain.
 set -euo pipefail
 source "$(dirname "$0")/sha256.sh"
-version=0.0.26
+version=0.0.28
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     host=macos-arm64
-    sha=d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028 ;;
+    sha=67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1 ;;
   Linux-x86_64)
     host=linux-x86_64
-    sha=48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6 ;;
+    sha=6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b ;;
   Linux-aarch64|Linux-arm64)
     host=linux-arm64
-    sha=5dfb7513c951b806aa32caf6c2bfedefd07e509571634624f5f27062ad219870 ;;
+    sha=657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce ;;
   *) echo 'Unsupported CI host' >&2; exit 1 ;;
 esac
 dir=$(mktemp -d "${RUNNER_TEMP:?}/blood.XXXXXXXX")

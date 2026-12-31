@@ -19,7 +19,7 @@ ReBlood watches [Blood](https://blood-lang.org/) projects and rebuilds the appli
 
 ## Installation
 
-ReBlood requires `blood` on `PATH`. Prebuilt binaries are available for macOS 15+ on Apple Silicon and Linux on x86_64 or arm64. [Native Windows 10/11 x86-64](docs/install.md#windows) support is experimental. Build from source until a Windows archive appears in Releases. On Windows, exit ReBlood and replace or delete `reblood.exe` manually to update or uninstall.
+ReBlood requires `blood` on `PATH`. Prebuilt binaries are available for macOS 15+ on Apple Silicon and Linux on x86_64 or arm64. [Native Windows 10/11 x86-64](docs/install.md#windows) support is experimental. Download `reblood-0.1.8-windows-x86_64.tar.gz` from [Releases](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8). On Windows, exit ReBlood and replace or delete `reblood.exe` manually to update or uninstall.
 
 - [Homebrew installation](docs/install.md#homebrew)
 - [Shell installer and project-local installation](docs/install.md#shell)

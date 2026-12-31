@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [0.1.8](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8)
+
+- Upgrade the pinned Blood toolchain and first-party dependencies from 0.0.26 to 0.0.28.
+
 - Add experimental native Windows x86-64 support for watching projects, restarting apps and running tests. Windows uses a separate executable per build and terminates the managed Job Object on reload.
 - Build and test a Windows archive in CI. Windows users update or uninstall manually.
 

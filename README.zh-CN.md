@@ -19,7 +19,7 @@ ReBlood 监听 [Blood](https://blood-lang.org/) 项目的文件变化。保存�
 
 ## 安装
 
-ReBlood 需要在 `PATH` 中找到 `blood`。预编译包支持 macOS 15 及以上的 Apple Silicon 机型，以及 Linux x86_64 和 arm64。[原生 Windows 10/11 x86-64](docs/install.md#windows) 支持处于实验阶段。首个 Windows 发布包上线前请从源码构建。Windows 用户需退出 ReBlood，再手动替换或删除 `reblood.exe` 来更新或卸载。
+ReBlood 需要在 `PATH` 中找到 `blood`。预编译包支持 macOS 15 及以上的 Apple Silicon 机型，以及 Linux x86_64 和 arm64。[原生 Windows 10/11 x86-64](docs/install.md#windows) 支持处于实验阶段。可从[发布页](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8)下载 `reblood-0.1.8-windows-x86_64.tar.gz`。Windows 用户需退出 ReBlood，再手动替换或删除 `reblood.exe` 来更新或卸载。
 
 - [Homebrew 安装](docs/install.md#homebrew)
 - [脚本安装与项目内安装](docs/install.md#shell)
