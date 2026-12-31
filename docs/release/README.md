@@ -13,7 +13,7 @@
 | `assemble` | 校验四个归档的内容和安装脚本，生成 Homebrew Formula 与统一的 SHA-256 校验清单。 |
 | `publish` | 下载本次运行的汇总产物，复核 SHA-256 和 Formula 的 Ruby 语法，自动生成发布说明并创建公开的 GitHub Release。 |
 
-`publish` 使用 `contents: write` 权限上传七个附件，包括四个 `reblood-<version>-<host>.tar.gz`、固定到该版本的 `install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。Actions 中的 `reblood-vX.Y.Z-candidates` 是传给 `publish` 的中间产物，无需手动确认或再次触发工作流。
+`publish` 使用 `contents: write` 权限上传八个附件，包括从 Windows 归档提取的 `reblood.exe`、四个 `reblood-<version>-<host>.tar.gz`、固定到该版本的 `install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。Actions 中的 `reblood-vX.Y.Z-candidates` 是传给 `publish` 的中间产物，无需手动确认或再次触发工作流。
 
 ## Homebrew 同步
 

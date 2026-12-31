@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publish a standalone `reblood.exe` alongside the Windows archive and include its SHA-256 checksum.
+
 ## [0.1.8](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8)
 
 - Upgrade the pinned Blood toolchain and first-party dependencies from 0.0.26 to 0.0.28.
@@ -11,7 +13,7 @@
 
 ## [0.1.7](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.7)
 
-- Reuse a session-local output path for Blood's build cache and snapshot the running version for rollback.
+- Reuse a session-local output path for Blood's build cache and snapshot the running version for rollback. [Reload measurements](docs/reload-performance.md)
 - Reduce the default save delay from 200 ms to 50 ms and shorten polling during builds and process switches. Explicit delays still apply.
 - Show wait, snapshot, build, switch and total time to launch with `--verbose`.
 - Build macOS ARM64 release archives on Linux with pinned Blood and Zig toolchains, removing the dependency on queued GitHub macOS runners.

@@ -4,7 +4,13 @@ Release binaries support macOS 15+ on Apple Silicon, Linux on arm64 or x86_64 an
 
 ## Windows
 
-Native Windows 10/11 x86-64 support is experimental. Install [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) on PATH and follow the [Windows toolchain guide](https://github.com/anomalyco/blood/blob/v0.0.28/docs/windows-bootstrap.md) for LLVM, Visual Studio C++ Build Tools and the Windows SDK. In an x64 developer PowerShell, build from the ReBlood repository root and start the watcher in your app directory.
+Native Windows 10/11 x86-64 support is experimental. Install [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) on PATH and follow the [Windows toolchain guide](https://github.com/anomalyco/blood/blob/v0.0.28/docs/windows-bootstrap.md) for LLVM, Visual Studio C++ Build Tools and the Windows SDK. [Download reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe) into your project and run `.\reblood.exe` from PowerShell.
+
+将 [reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe) 下载到 `package.blood` 所在目录，在 PowerShell 运行 `.\reblood.exe`。无需解压或配置 ReBlood 的 `PATH`。
+
+### Build from source
+
+To build your own executable, run these commands from the ReBlood repository root in an x64 developer PowerShell.
 
 ```powershell
 blood pkg fetch
@@ -14,7 +20,7 @@ Set-Location 'C:\projects\my-app'
 & $reblood
 ```
 
-Download `reblood-<version>-windows-x86_64.tar.gz` from [Releases](https://github.com/Chanzhaoyu/reblood/releases/latest), compare its `Get-FileHash` SHA-256 digest with `SHA256SUMS.txt` and extract it with `tar.exe -xzf`. Put `reblood.exe` on PATH. Use forward slashes in relative paths and globs. Reload terminates the managed process tree immediately. Exit ReBlood before replacing or deleting the executable. The shell installer, `update` and `uninstall` commands below apply to macOS and Linux.
+Download `reblood-<version>-windows-x86_64.tar.gz` from [Releases](https://github.com/Chanzhaoyu/reblood/releases/latest), compare its `Get-FileHash` SHA-256 digest with `SHA256SUMS.txt` and extract it with `tar.exe -xzf`. Optionally put `reblood.exe` on PATH to use it across projects. Use forward slashes in relative paths and globs. Reload terminates the managed process tree immediately. Exit ReBlood before replacing or deleting the executable. The shell installer, `update` and `uninstall` commands below apply to macOS and Linux.
 
 Windows 原生支持处于实验阶段。按上面的命令从源码构建，将示例路径换成应用目录。配置中的相对路径和匹配规则使用 `/`。重载时会直接终止受管进程树，应用没有收到 Unix 中断信号后的清理时间。更新或卸载前先退出所有实例，再替换或删除 `reblood.exe`。
 
@@ -51,10 +57,10 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ## Releases / 发布包
 
-[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.2:
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.8:
 
 ```sh
-archive=reblood-0.1.2-macos-arm64.tar.gz
+archive=reblood-0.1.8-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version
@@ -77,10 +83,10 @@ export PATH="$HOME/.local/bin:$PATH"
 
 `reblood update` updates the executable you run. For Homebrew installs, it checks the installation prefix, runs `brew update`, then runs `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
 
-项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。已发布的 v0.1.0 尚无此命令，请重新运行原安装脚本或用 Homebrew 升级。
+项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。
 
 ## Uninstall / 卸载
 
 Run `reblood uninstall` or `./bin/reblood uninstall` to remove the copy you launched. The command resolves symlinks and shows the target before asking for confirmation. Use `-y` or `--yes` to skip the prompt.
 
-独立安装只删除当前程序的实际文件，手动创建的符号链接会保留。Homebrew 安装交给对应的 Cask 或 Formula 卸载。项目、配置文件和 Homebrew tap 均保留。v0.1.1 及更早版本请使用[手动卸载命令](../README.zh-CN.md#卸载)。
+独立安装只删除当前程序的实际文件，手动创建的符号链接会保留。Homebrew 安装交给对应的 Cask 或 Formula 卸载。项目、配置文件和 Homebrew tap 均保留。

@@ -7,69 +7,97 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-ReBlood watches [Blood](https://blood-lang.org/) projects and rebuilds the application on save. A successful build restarts the application. If compilation fails, the previous process keeps running.
-
-![The HTTP server keeps responding through a compile error and reloads after the fix.](docs/assets/demo.gif)
-
-## Contents
-
-- [Installation](#installation)
-- [Quick start](#quick-start) · [Performance](#performance) · [Features](#features) · [Usage](#usage) · [Configuration](#configuration)
-- [Update](#update) · [Uninstall](#uninstall) · [Q&A](#qa)
-
-## Installation
-
-ReBlood requires `blood` on `PATH`. Prebuilt binaries are available for macOS 15+ on Apple Silicon and Linux on x86_64 or arm64. [Native Windows 10/11 x86-64](docs/install.md#windows) support is experimental. Download `reblood-0.1.8-windows-x86_64.tar.gz` from [Releases](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8). On Windows, exit ReBlood and replace or delete `reblood.exe` manually to update or uninstall.
-
-- [Homebrew installation](docs/install.md#homebrew)
-- [Shell installer and project-local installation](docs/install.md#shell)
-- [Release downloads](https://github.com/Chanzhaoyu/reblood/releases/latest) and [checksum verification](docs/install.md#releases--发布包)
-- [Build from source](docs/install.md#source--源码)
+Save a [Blood](https://blood-lang.org/) file and ReBlood rebuilds and restarts your app. **If compilation fails, your server keeps handling requests.** Fix the error and save again to switch to the new build.
 
 ## Quick start
 
-Run this in the directory containing `package.blood`.
+If your project builds with `blood build`, you can use ReBlood without editing `package.blood` or creating a config file.
+
+**macOS 15+ (Apple Silicon) and Linux (x86_64 / arm64)** — Run these commands next to `package.blood`. The installer puts ReBlood in the project’s `./bin` directory.
 
 ```sh
-reblood
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project &&
+  ./bin/reblood
 ```
 
-Save a `.blood` file to reload. Press Ctrl-C to stop.
+**Windows 10/11 x86-64 (experimental)** — [Download reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe), save it next to `package.blood`, and run it in PowerShell. No extraction or `PATH` changes are needed.
 
-## Performance
+```powershell
+.\reblood.exe
+```
 
-The table shows median time from saving a file to receiving the first HTTP response from the restarted application. It includes debounce, compilation and startup.
+<details>
+<summary>Download with PowerShell</summary>
 
-| Edit | Baseline (200 ms debounce) | v0.1.7 (50 ms debounce) | Runs per build |
-| --- | ---: | ---: | ---: |
-| Save without changes | 1,598 ms | 276 ms | 4 |
-| Add a comment | 1,450 ms | 487 ms | 4 |
-| Change the HTTP response body | 1,738 ms | 1,747 ms | 12 |
+```powershell
+Invoke-WebRequest https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe -OutFile .\reblood.exe
+```
 
-Both builds used `blood build --dev` with Blood 0.0.26 on macOS arm64. The largest reductions occurred when Blood could reuse cached output. Response body edits showed little change.
+</details>
 
-[Raw measurements](docs/reload-v0.1.7.csv) include the 40 runs above and 7 additional runs with v0.1.7 at 200 ms. The baseline was commit `046684a`.
+[Homebrew](#homebrew) · [User install](#user-install) · [Build from source](#build-from-source)
 
-## Features
+When you see `Watching`, ReBlood starts the first build and launches your app. Change a line of output and save. Look for `build` and `started` again in the terminal. For a web server, refresh your browser to see the change. Press Ctrl-C to stop.
 
-- Reuse one output path per session so Blood can reuse cached builds. Keep a separate copy for rollback.
-- Build while the current app runs. Discard outdated builds after rapid edits.
-- If a replacement cannot start or fails within 500 ms, try the previous build once with the same arguments.
-- Respect nested `.gitignore` files and skip `node_modules` by default.
-- Keep each session’s builds under `./tmp/` and clean them up on exit.
+![The HTTP server keeps responding through a compile error and reloads after the fix.](docs/assets/demo.gif)
 
-## Usage
+## Common commands
+
+On Windows, replace `./bin/reblood` with `.\reblood.exe`. If ReBlood is on your `PATH`, use `reblood` in place of `./bin/reblood`.
+
+| Task | Command |
+| --- | --- |
+| Run tests on save | `./bin/reblood --test` |
+| Choose an entry point if the manifest omits one | `./bin/reblood --entry demo.main` |
+| Pass arguments to your app | `./bin/reblood -- --port 8080` |
+| Also watch HTML and CSS | `./bin/reblood --include-ext html --include-ext css` |
+| Show changed files and build times | `./bin/reblood --verbose` |
+| List all options | `./bin/reblood --help` |
+
+ReBlood discards stale builds when you save several times in a row. If a new build fails to launch or exits with an error within 500 ms, ReBlood tries to restart the previous build once with the same arguments.
+
+## More ways to install
+
+After installing, run `reblood` from your project root.
+
+### Homebrew
+
+**macOS 15+ · Apple Silicon**
 
 ```sh
-reblood --test                         # Run tests on save
-reblood --entry demo.main -- --port 8080  # Pass arguments after --
-reblood --verbose                      # Show wait, snapshot, build and switch times
-reblood --help                         # List all options
+brew install --cask chanzhaoyu/tap/reblood
 ```
 
-## Configuration
+**Linux · x86_64 / arm64** (requires GCC)
 
-Run `reblood init` to create an optional `.reblood.toml`. For a web app, edit the generated `[watch]` section.
+```sh
+brew install --formula chanzhaoyu/tap/reblood
+```
+
+### User install
+
+Install to `~/.local/bin` on macOS or Linux. If new terminals cannot find `reblood`, add the `export` line to your shell profile.
+
+```sh
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Build from source
+
+On macOS and Linux, use Blood 0.0.28 and Clang 16 or later.
+
+```sh
+git clone https://github.com/Chanzhaoyu/reblood.git
+sh reblood/install.sh --source
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+[All downloads](https://github.com/Chanzhaoyu/reblood/releases/latest) · [SHA-256 checksums](https://github.com/Chanzhaoyu/reblood/releases/latest/download/SHA256SUMS.txt) · [Verification steps](docs/install.md#releases--发布包)
+
+## Optional configuration
+
+By default, ReBlood watches Blood sources, the root `package.lock` and `.env`. It respects nested `.gitignore` files and skips `node_modules`. Run `./bin/reblood init` to create `.reblood.toml`. For a web app, edit the generated `[watch]` section.
 
 ```toml
 [watch]
@@ -78,42 +106,16 @@ exclude_dir = ["node_modules", "dist"]
 include_ext = ["html", "css", "js"]
 ```
 
-The default debounce is 50 ms. Existing settings take precedence. Restart to apply changes. Use `reblood -c web.toml` to load a different file. [All settings](docs/usage.md)
+Restart ReBlood after changing the config. [All settings and watch rules](docs/usage.md)
 
-## Update
+## Update and uninstall
 
-```sh
-reblood update
-```
+Press Ctrl-C to stop the watcher first. Uninstalling preserves your project files and `.reblood.toml`.
 
-For a project install, use `./bin/reblood update`. For Homebrew installs, the `brew` on PATH must manage the installation. Standalone updates stop if the executable has been replaced during download. On v0.1.0, rerun the installer or use [Homebrew upgrade](docs/install.md#homebrew).
-
-## Uninstall
-
-Stop the watcher with Ctrl-C, then run the following command.
-
-```sh
-reblood uninstall
-```
-
-For project installs, use `./bin/reblood uninstall`. Check the path and type `y` to confirm or press Enter to cancel. Use `--yes` to skip confirmation in scripts. Homebrew installs use `brew uninstall`.
-
-For v0.1.1 and earlier, use the command for the installation method.
-
-| Installed via | Command |
-| --- | --- |
-| Homebrew on macOS | `brew uninstall --cask reblood` |
-| Homebrew on Linux | `brew uninstall --formula reblood` |
-| Shell or source, default directory | `unlink "$HOME/.local/bin/reblood"` |
-| Project | `unlink ./bin/reblood` from the project root |
-| Manual download or custom directory | `unlink /path/to/reblood` using the actual executable path |
-
-Uninstalling leaves the project and `.reblood.toml` intact.
-
-## Q&A
-
-**Where is ReBlood installed?** Run `command -v reblood` to find the copy on PATH. For a project install, check `./bin/reblood`.
-
-**Does ReBlood refresh the browser?** ReBlood restarts the server. Browser refresh is manual.
+| Installation | Update | Uninstall |
+| --- | --- | --- |
+| macOS / Linux project | `./bin/reblood update` | `./bin/reblood uninstall` |
+| macOS / Linux · `PATH` | `reblood update` | `reblood uninstall` |
+| Windows | Replace `reblood.exe` | Delete `reblood.exe` |
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

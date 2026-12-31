@@ -28,12 +28,15 @@ cd "$dir"
 # The publish job uploads every *.tar.gz in this directory.
 archives=(*.tar.gz)
 [[ ${#archives[@]} == 4 ]] || die 'Unexpected extra archive'
-for output in SHA256SUMS.txt reblood.rb; do
+for output in SHA256SUMS.txt reblood.rb reblood.exe; do
   [[ ! -L $output && ( ! -e $output || -f $output ) ]] || die "Invalid output: $output"
 done
 sums=$(mktemp ".SHA256SUMS.XXXXXXXX")
 trap 'rm -f "$sums"' EXIT
-sha256 "${files[@]}" >"$sums"
+# Publish the same executable that passed the Windows archive smoke test.
+tar -xOzf "reblood-$version-windows-x86_64.tar.gz" reblood.exe >reblood.exe
+[[ -s reblood.exe ]] || die 'Empty Windows executable'
+sha256 "${files[@]}" reblood.exe >"$sums"
 digest() {
   awk -v file="reblood-$version-$1.tar.gz" '$2 == file { print $1 }' "$sums"
 }

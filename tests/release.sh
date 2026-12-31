@@ -25,7 +25,7 @@ reject() {
 }
 make_dir "$tmp/good"
 bash scripts/assemble-release.sh "$tmp/good" >"$tmp/log"
-[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 7 ]]
+[[ $(find "$tmp/good" -maxdepth 1 -type f | wc -l | tr -d ' ') == 8 ]]
 sh scripts/homebrew-cask.sh "$tmp/good/reblood.rb" >"$tmp/cask.rb"
 grep -Fq "version \"$version\"" "$tmp/cask.rb"
 for host in "${hosts[@]}"; do
@@ -42,7 +42,9 @@ for host in "${hosts[@]}"; do
     [[ $(tar -tzf "$tmp/good/$archive" | LC_ALL=C sort | tr '\n' ' ') == 'LICENSE reblood ' ]]
     [[ $(grep -c "  $archive\$" "$tmp/good/SHA256SUMS.txt") == 1 ]]
 done
-[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 6 ]]
+[[ $(wc -l <"$tmp/good/SHA256SUMS.txt" | tr -d ' ') == 7 ]]
+cmp "$tmp/reblood.exe" "$tmp/good/reblood.exe"
+grep -Eq '^[[:xdigit:]]{64}  reblood[.]exe$' "$tmp/good/SHA256SUMS.txt"
 echo 'PASS: four independent archives and relative combined checksums'
 
 cp -R "$tmp/good" "$tmp/missing"

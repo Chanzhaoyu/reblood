@@ -7,69 +7,97 @@
 
 [English](README.md) | **简体中文**
 
-ReBlood 监听 [Blood](https://blood-lang.org/) 项目的文件变化。保存后自动构建，构建成功后重启应用。编译失败时，旧进程继续运行。
-
-![编译出错时 HTTP 服务仍可访问，修复后自动重载。](docs/assets/demo.gif)
-
-## 目录
-
-- [安装](#安装)
-- [快速开始](#快速开始) · [重载性能](#重载性能) · [特性](#特性) · [用法](#用法) · [配置](#配置)
-- [更新](#更新) · [卸载](#卸载) · [常见问题](#常见问题)
-
-## 安装
-
-ReBlood 需要在 `PATH` 中找到 `blood`。预编译包支持 macOS 15 及以上的 Apple Silicon 机型，以及 Linux x86_64 和 arm64。[原生 Windows 10/11 x86-64](docs/install.md#windows) 支持处于实验阶段。可从[发布页](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8)下载 `reblood-0.1.8-windows-x86_64.tar.gz`。Windows 用户需退出 ReBlood，再手动替换或删除 `reblood.exe` 来更新或卸载。
-
-- [Homebrew 安装](docs/install.md#homebrew)
-- [脚本安装与项目内安装](docs/install.md#shell)
-- [下载发布包](https://github.com/Chanzhaoyu/reblood/releases/latest)与[校验文件](docs/install.md#releases--发布包)
-- [从源码构建](docs/install.md#source--源码)
+保存 [Blood](https://blood-lang.org/) 代码，ReBlood 自动构建并重启应用。**编译出错时，上一版服务仍能响应请求。** 修好后再保存，ReBlood 就会切换到新版。
 
 ## 快速开始
 
-在包含 `package.blood` 的目录运行以下命令。
+如果项目已经能用 `blood build` 构建，就可以直接使用 ReBlood。无需修改 `package.blood` 或创建配置文件。
+
+**macOS 15+（Apple Silicon）和 Linux（x86_64 / arm64）** 在包含 `package.blood` 的目录运行以下命令。只安装到项目的 `./bin`。
 
 ```sh
-reblood
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh -s -- --project &&
+  ./bin/reblood
 ```
 
-保存 `.blood` 文件即可重载，按 Ctrl-C 停止。
+**Windows 10/11 x86-64（实验性）** [下载 reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe)，放到 `package.blood` 所在目录，在 PowerShell 中运行即可。无需解压或设置 `PATH`。
 
-## 重载性能
+```powershell
+.\reblood.exe
+```
 
-下表为保存文件到收到重启后应用首次 HTTP 响应的耗时中位数，包含防抖、编译和启动时间。
+<details>
+<summary>也可以用 PowerShell 直接下载</summary>
 
-| 操作 | 基线（防抖 200 毫秒） | v0.1.7（防抖 50 毫秒） | 每版测试次数 |
-| --- | ---: | ---: | ---: |
-| 原样保存 | 1,598 毫秒 | 276 毫秒 | 4 |
-| 添加注释 | 1,450 毫秒 | 487 毫秒 | 4 |
-| 修改 HTTP 响应内容 | 1,738 毫秒 | 1,747 毫秒 | 12 |
+```powershell
+Invoke-WebRequest https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe -OutFile .\reblood.exe
+```
 
-两个版本均在 macOS arm64 上使用 Blood 0.0.26 执行 `blood build --dev`。耗时下降主要集中在可复用缓存的场景。修改响应内容时，两版耗时接近。
+</details>
 
-[原始记录](docs/reload-v0.1.7.csv)包含表中的 40 次测试和新版使用 200 毫秒防抖的 7 次对照测试。基线提交为 `046684a`。
+[Homebrew](#homebrew) · [用户级安装](#用户级安装) · [从源码安装](#从源码安装)
 
-## 特性
+看到 `Watching` 后，ReBlood 会自动构建并启动应用。改一行输出并保存，终端会再次显示 `build` 和 `started`。如果是 Web 服务，刷新浏览器查看结果。按 Ctrl-C 停止。
 
-- 每次会话固定构建输出路径，便于 Blood 复用缓存。重新构建前单独保存当前版本用于回退。
-- 构建时旧进程继续运行。连续保存时自动丢弃过期的构建产物。
-- 新程序无法启动或在启动后 500 毫秒内异常退出时，使用原参数尝试重启上一版一次。
-- 遵循各级 `.gitignore` 规则，默认跳过 `node_modules`。
-- 每次运行在 `./tmp/` 下创建独立目录，退出时自动清理。
+![编译出错时 HTTP 服务仍可访问，修复后自动重载。](docs/assets/demo.gif)
 
-## 用法
+## 常用命令
+
+Windows 将命令中的 `./bin/reblood` 换成 `.\reblood.exe`。如果已装到 `PATH`，把下面的 `./bin/reblood` 换成 `reblood`。
+
+| 任务 | 命令 |
+| --- | --- |
+| 保存后运行测试 | `./bin/reblood --test` |
+| 项目未声明入口时指定主函数 | `./bin/reblood --entry demo.main` |
+| 把参数传给应用 | `./bin/reblood -- --port 8080` |
+| 同时监听 HTML 和 CSS | `./bin/reblood --include-ext html --include-ext css` |
+| 查看触发文件和构建耗时 | `./bin/reblood --verbose` |
+| 查看全部选项 | `./bin/reblood --help` |
+
+连续保存时，ReBlood 会丢弃过期的构建结果。新程序无法启动或在 500 毫秒内异常退出时，ReBlood 会用原参数尝试重启上一版一次。
+
+## 其他安装方式
+
+以下方式安装后，在项目根目录运行 `reblood` 即可。
+
+### Homebrew
+
+**macOS 15+ · Apple Silicon**
 
 ```sh
-reblood --test                            # 保存后运行测试
-reblood --entry demo.main -- --port 8080  # 将 -- 后的参数传给应用
-reblood --verbose                         # 查看等待、快照、构建和进程切换耗时
-reblood --help                            # 查看全部选项
+brew install --cask chanzhaoyu/tap/reblood
 ```
 
-## 配置
+**Linux · x86_64 / arm64**（需要 GCC）
 
-无需配置即可启动。运行 `reblood init` 生成 `.reblood.toml`。Web 项目可以修改其中的 `[watch]` 段。
+```sh
+brew install --formula chanzhaoyu/tap/reblood
+```
+
+### 用户级安装
+
+在 macOS 或 Linux 上安装到 `~/.local/bin`。若新终端找不到 `reblood`，将下面的 `export` 行加入 Shell 启动文件。
+
+```sh
+curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### 从源码安装
+
+macOS 和 Linux 需要 Blood 0.0.28 和 Clang 16 或更高版本。
+
+```sh
+git clone https://github.com/Chanzhaoyu/reblood.git
+sh reblood/install.sh --source
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+[各平台发布包](https://github.com/Chanzhaoyu/reblood/releases/latest) · [SHA-256 校验清单](https://github.com/Chanzhaoyu/reblood/releases/latest/download/SHA256SUMS.txt) · [校验步骤](docs/install.md#releases--发布包)
+
+## 可选配置
+
+默认监听 Blood 源码、项目根目录的 `package.lock` 和 `.env`，遵循各级 `.gitignore`，跳过 `node_modules`。运行 `./bin/reblood init` 生成 `.reblood.toml`。例如，Web 项目可以修改其中的 `[watch]` 段。
 
 ```toml
 [watch]
@@ -78,42 +106,16 @@ exclude_dir = ["node_modules", "dist"]
 include_ext = ["html", "css", "js"]
 ```
 
-默认防抖为 50 毫秒，已有配置中的显式设置仍然生效。修改后重启生效。用 `reblood -c web.toml` 指定其他文件。[完整配置](docs/usage.md)
+修改配置后重启 ReBlood。[全部配置和监听规则](docs/usage.md)
 
-## 更新
+## 更新与卸载
 
-```sh
-reblood update
-```
+先按 Ctrl-C 停止监听。卸载会保留项目文件和 `.reblood.toml`。
 
-项目内安装用 `./bin/reblood update`。Homebrew 安装需使用管理该程序的 `brew`。独立安装若在下载期间检测到原程序被替换，会取消更新。v0.1.0 用户请重新运行安装脚本或使用 [Homebrew 升级](docs/install.md#homebrew)。
-
-## 卸载
-
-先按 Ctrl-C 停止监听，再运行以下命令。
-
-```sh
-reblood uninstall
-```
-
-项目内安装用 `./bin/reblood uninstall`。确认屏幕上的路径后输入 `y`，直接回车取消。自动化脚本可用 `--yes` 跳过确认。Homebrew 安装会调用 `brew uninstall`。
-
-**v0.1.1 及更早版本**尚无此命令，请按安装方式只选一条命令。
-
-| 安装方式 | 卸载命令 |
-| --- | --- |
-| macOS Homebrew | `brew uninstall --cask reblood` |
-| Linux Homebrew | `brew uninstall --formula reblood` |
-| Shell 或源码安装到默认目录 | `unlink "$HOME/.local/bin/reblood"` |
-| 项目内安装 | 在项目根目录执行 `unlink ./bin/reblood` |
-| 手动下载或自定义目录 | 把 `unlink /path/to/reblood` 中的路径换成实际程序路径 |
-
-以上命令会保留项目和 `.reblood.toml`。
-
-## 常见问题
-
-**怎么确认安装位置？** 用 `command -v reblood` 查看 PATH 中的程序路径。项目内安装则检查 `./bin/reblood`。
-
-**浏览器会自动刷新吗？** ReBlood 会重启服务，页面需要手动刷新。
+| 安装方式 | 更新 | 卸载 |
+| --- | --- | --- |
+| macOS / Linux 项目内安装 | `./bin/reblood update` | `./bin/reblood uninstall` |
+| macOS / Linux · `PATH` | `reblood update` | `reblood uninstall` |
+| Windows | 手动替换 `reblood.exe` | 手动删除 `reblood.exe` |
 
 [参与开发](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [MIT 许可证](LICENSE)

@@ -47,7 +47,7 @@ git tag -a "$tag" -m "ReBlood $tag" &&
 ## 3. 核对发布结果
 
 - [ ] 在 [GitHub Releases](https://github.com/Chanzhaoyu/reblood/releases) 确认标签和发布说明正确。可用 `gh release view "$tag"` 查看详情。
-- [ ] 确认七个附件齐全，包括四个平台的归档、`install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。可在临时目录下载并核对全部六项校验值。
+- [ ] 确认八个附件齐全，包括四个平台的归档、独立的 `reblood.exe`、`install.sh`、`reblood.rb` 和 `SHA256SUMS.txt`。可在临时目录下载并核对全部七项校验值。
 
   ```sh
   assets=$(mktemp -d) &&
