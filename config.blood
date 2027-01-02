@@ -24,15 +24,21 @@ priv fn default_config() -> str {
     out.push("exclude_dir = ${toml_list(o.dirs)}\n")
     out.push("include_ext = ${toml_list(o.extensions)}\n")
     out.push("ignore = ${toml_list(o.ignores)}\n")
+    out.push("\n[run]\n")
+    out.push("stop_timeout = \"${o.stop_timeout / 1000000}ms\"\n")
+    out.push("stop_signal = ${toml.format_toml_string(signal_name(o.stop_signal))}\n")
+    out.push("env_file = ${toml.format_toml_string(o.env_file)}\n")
     out.push("\n[log]\n")
     out.push("verbose = ${o.verbose}\n")
     out.push("no_color = ${o.plain}\n")
+    out.push("clear = ${o.clear}\n")
     out
 }
 
 priv fn section(key: str) -> str {
     if key == "entry" || key == "args" || key == "timeout" { return "build" }
-    if key == "verbose" || key == "no_color" { return "log" }
+    if key == "stop_timeout" || key == "stop_signal" || key == "env_file" { return "run" }
+    if key == "verbose" || key == "no_color" || key == "clear" { return "log" }
     if key == "tmp_dir" { return "" }
     "watch"
 }
@@ -61,14 +67,27 @@ priv fn apply_setting(mut o: Options, key: str, value: toml.Value) -> bool {
             let .Some(ns) = duration(v) else { return false }
             if !o.timeout_set { o.timeout = ns }
         }
+        else if key == "stop_timeout" {
+            let .Some(ns) = duration(v) else { return false }
+            if !o.stop_timeout_set { o.stop_timeout = ns }
+        }
+        else if key == "stop_signal" {
+            let .Some(sig) = parse_signal(v) else { return false }
+            if !o.stop_signal_set { o.stop_signal = sig }
+        }
+        else if key == "env_file" {
+            if !v.is_empty() && !safe_path(v) { return false }
+            if !o.env_file_set { o.env_file = v.clone() }
+        }
         else if key == "delay" {
             let .Some(ns) = duration(v) else { return false }
             if !o.delay_set { o.delay = ns }
         } else { return false }
     } else if value is .Bool { v } {
         if key == "verbose" { o.verbose = o.verbose || v }
-        else if key == "loop_guard" { o.loop_guard = v }
+        else if key == "loop_guard" { if !o.loop_guard_set { o.loop_guard = v } }
         else if key == "no_color" { o.plain = o.plain || v }
+        else if key == "clear" { o.clear = o.clear || v }
         else { return false }
     } else if value is .Array { items } {
         if key == "exclude_dir" { o.dirs = [] }
@@ -93,8 +112,14 @@ priv fn apply_setting(mut o: Options, key: str, value: toml.Value) -> bool {
     true
 }
 
+priv fn config_path(o: Options) -> str {
+    if !o.config.is_empty() { return o.config.clone() }
+    if o.dir.is_empty() { return DEFAULT_CONFIG }
+    "${o.dir}/$DEFAULT_CONFIG"
+}
+
 priv fn load_config(mut o: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } {
-    let path = if o.config.is_empty() { DEFAULT_CONFIG } else { o.config.clone() }
+    let path = config_path(o)
     let source = try { std.sys.Fs.read_text(path)? } catch {
         std.sys.IoError { kind: .NotFound, .. } => {
             if o.config.is_empty() { return true }
@@ -111,7 +136,7 @@ priv fn load_config(mut o: Options) -> bool needs { std.sys.Fs, std.sys.Stdio } 
     for setting in entries {
         let name = setting.key
         if setting.value is .Table { entries: fields } {
-            if name != "build" && name != "watch" && name != "log" {
+            if name != "build" && name != "watch" && name != "run" && name != "log" {
                 log("Invalid config section in $path: $name")
                 return false
             }

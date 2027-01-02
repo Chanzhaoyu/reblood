@@ -25,7 +25,7 @@ priv fn exclusions(patterns: Vec<str>) -> walk.Ignore {
 }
 
 priv fn candidate(rel: str, options: Options) -> bool {
-    if rel == ".env" || rel == "package.lock" { return true }
+    if rel == ".env" || rel == "package.lock" || (!options.env_file.is_empty() && rel == options.env_file) { return true }
     if !rel.ends_with(".blood") {
         if options.extensions.is_empty() { return false }
         for ext in options.extensions {
@@ -67,18 +67,22 @@ priv fn load_git_rules(mut cache: FilterCache, root: str, dir: str) -> walk.Igno
     git
 }
 
-priv fn git_allows_file(rel: str, git: walk.Ignore) -> bool {
-    if rel == "package.blood" || rel == "package.lock" || rel == ".env" { return true }
+priv fn is_exempt_file(rel: str, options: Options) -> bool {
+    rel == "package.blood" || rel == "package.lock" || rel == ".env" || (!options.env_file.is_empty() && rel == options.env_file)
+}
+
+priv fn git_allows_file(rel: str, git: walk.Ignore, options: Options) -> bool {
+    if is_exempt_file(rel, options) { return true }
     !git.ignored(rel, .File)
 }
 
 priv fn included_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, options: Options) -> bool needs { std.sys.Fs } {
-    candidate(rel, options) && allowed_cached(mut cache, rel, root, user, .File, false)
+    candidate(rel, options) && allowed_cached(mut cache, rel, root, user, .File, false, options.env_file)
 }
 
-priv fn allowed_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, kind: walk.EntryKind, indexed: bool) -> bool needs { std.sys.Fs } {
+priv fn allowed_cached(mut cache: FilterCache, rel: str, root: str, user: walk.Ignore, kind: walk.EntryKind, indexed: bool, env_file: str = "") -> bool needs { std.sys.Fs } {
     if user.ignored(rel, kind) { return false }
-    if rel == "package.blood" || rel == "package.lock" || rel == ".env" { return true }
+    if rel == "package.blood" || rel == "package.lock" || rel == ".env" || (!env_file.is_empty() && rel == env_file) { return true }
     let git = walk.Ignore.empty()
     add_rules(mut cache, mut git, root, "")
     let parts = rel.split("/")
@@ -133,7 +137,7 @@ priv fn scan_cached(mut cache: FilterCache, mut names: Set<str>, root: str, base
                 if git.ignored(rel, .Dir) { let _ = cache.skipped.insert(rel) }
                 else { stack.push(rel) }
             } else if candidate(rel, options) && !user.ignored(rel, .File) {
-                if names.insert(rel.clone()) && git_allows_file(rel, git) { changed = true }
+                if names.insert(rel.clone()) && git_allows_file(rel, git, options) { changed = true }
             }
         }
     }
@@ -198,7 +202,7 @@ priv fn affected_cached(mut cache: FilterCache, mut names: Set<str>, root: str, 
         if cache.rules.contains(rel) || cache.skipped.contains(rel) {
             return forget_tree(mut cache, mut names, rel, root, user)
         }
-        if names.remove(rel) { return allowed_cached(mut cache, rel, root, user, .File, true) }
+        if names.remove(rel) { return allowed_cached(mut cache, rel, root, user, .File, true, options.env_file) }
         return included_cached(mut cache, rel, root, user, options)
     }
     if (try std.sys.Fs.stat("$root/$rel")) is .Ok(info) {

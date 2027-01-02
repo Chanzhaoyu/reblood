@@ -50,6 +50,11 @@ On Windows, replace `./bin/reblood` with `.\reblood.exe`. If ReBlood is on your 
 | Diagnose the project, compiler and file watcher | `./bin/reblood doctor` |
 | Check on save without running the app | `./bin/reblood --check` |
 | Limit each build to 60 seconds | `./bin/reblood --timeout 60s` |
+| Watch a project in another directory | `./bin/reblood -C path/to/project` |
+| Configure graceful stop signal and timeout (POSIX) | `./bin/reblood --stop-signal SIGTERM --stop-timeout 5s` |
+| Load environment variables from `.env` | `./bin/reblood --env-file .env` |
+| Clear terminal before reloads | `./bin/reblood --clear` |
+| Disable reload loop pause | `./bin/reblood --no-loop-guard` |
 | Run tests on save | `./bin/reblood --test` |
 | Choose an entry point if the manifest omits one | `./bin/reblood --entry demo.main` |
 | Pass arguments to your app | `./bin/reblood -- --port 8080` |

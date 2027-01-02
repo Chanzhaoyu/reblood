@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.2.1"
+priv const VERSION: str = "0.3.0"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -8,18 +8,64 @@ priv fn log(s: str) needs { std.sys.Stdio } {
 
 priv fn status_line(options: Options, label: str, message: str, color: str) needs { std.sys.Stdio } {
     if options.plain { log("[$label] $message") }
-    else { log("\x1b[${color}m[$label]\x1b[0m $message") }
+    else { log("\x1b[1;${color}m[$label]\x1b[0m $message") }
+}
+
+priv fn status_line_dim(options: Options, label: str, detail: str, color: str) needs { std.sys.Stdio } {
+    if options.plain { log("[$label] $detail") }
+    else { log("\x1b[1;${color}m[$label]\x1b[0m \x1b[2m$detail\x1b[0m") }
+}
+
+priv fn set_title(options: Options, state: str) needs { std.sys.Stdio } {
+    if options.plain { return }
+    let text = if state.is_empty() { "\x1b]0;\x07" } else { "\x1b]0;reblood · $state\x07" }
+    std.sys.Stdio.write_err_bytes(text) ?? ()
+}
+
+priv fn poll_restart_input(mut buf: Vec<u8>) -> bool needs { std.os.Libc } {
+    if std.os.windows() { return false }
+    let fds = std.os.PollBatch { items: [std.os.PollFd { fd: 0, events: std.os.POLLIN, revents: 0 }; 16] }
+    let ready = std.os.Libc.poll(mut fds, std.ffi.CNfds.from_u64(1), 0) ?? return false
+    if ready <= 0 || (fds.items[0].revents & std.os.POLLIN) == 0 { return false }
+    let raw: [u8; 64] = [0; 64]
+    let n = std.os.Libc.read(0, mut raw) ?? return false
+    if n <= 0 { return false }
+    let restart = false
+    let count = n.to_u64()
+    for i in 0..count {
+        let c = raw[i]
+        if c == 10 || c == 13 {
+            let start: u64 = 0
+            while start < buf.len() && (buf[start] == 32 || buf[start] == 9) { start += 1 }
+            let end = buf.len()
+            while end > start && (buf[end - 1] == 32 || buf[end - 1] == 9) { end -= 1 }
+            if end - start == 2 && buf[start] == 114 && buf[start + 1] == 115 { restart = true }
+            buf.clear()
+        } else if buf.len() < 128 && c >= 32 && c < 127 {
+            buf.push(c)
+        }
+    }
+    restart
 }
 
 priv const STARTUP_NS: u64 = 500000000
 
-priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, options: Options) -> bool needs { std.sys.Process, std.sys.Stdio } {
+priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, root: str, options: Options) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } {
     let argv: Vec<str> = [path.clone()]
     for arg in options.args { argv.push(arg.clone()) }
-    match try launch(argv) {
+    let env: Option<Vec<str>> = if options.env_file.is_empty() {
+        .None
+    } else {
+        let .Some(merged) = load_app_env(options.env_file, root) else { return false }
+        .Some(merged)
+    }
+    match try launch(argv, move env, root) {
         .Ok(child) => {
             if options.plain { log("started ${child.pid()}") }
-            else { status_line(options, "Started", "PID ${child.pid()}", "32") }
+            else {
+                status_line_dim(options, "Started", "PID ${child.pid()}", "32")
+                set_title(options, "running")
+            }
             store_child(mut app, move child)
             true
         },
@@ -30,13 +76,190 @@ priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, options: Options)
     }
 }
 
+priv fn handle_job_exit(
+    options: Options,
+    root: str,
+    task: str,
+    label: str,
+    status: std.sys.Exit,
+    output: str,
+    started: u64,
+    mut guard: LoopGuard,
+    mut state: Schedule,
+    mut app: Option<std.sys.IoChild>,
+    mut current: str,
+    mut previous: str,
+    mut restore: bool,
+    mut switching_at: u64,
+) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Env, Groups } {
+    guard.finished = std.sys.Clock.now()
+    let elapsed = (guard.finished - started) / 1000000
+    if options.verbose && options.plain { log("$task took ${elapsed}ms") }
+    if options.checking || options.testing {
+        if options.plain && options.testing {
+            if status is .Code(0) { log("Tests passed.") }
+            else { log("Tests failed (${describe(status)}). Waiting for changes.") }
+        } else if status is .Code(0) {
+            status_line_dim(options, label, "Passed in ${elapsed}ms", "32")
+            set_title(options, "ok")
+        } else {
+            status_line(options, label, "Failed after ${elapsed}ms. Waiting for changes.", "31")
+            set_title(options, "failed")
+        }
+        if !(status is .Code(0)) && state.probe_pin {
+            if blocked_pin(options, root) {
+                log("Waiting for changes.")
+            } else {
+                state.probe_pin = false
+            }
+        } else if status is .Code(0) {
+            state.probe_pin = false
+        }
+    } else if !(status is .Code(0)) || std.sys.which(output, .BinaryOnly).is_none() {
+        if options.plain { log("build failed (${describe(status)}). Waiting for changes.") }
+        else {
+            status_line(options, "Build failed", "${elapsed}ms. Waiting for changes.", "31")
+            set_title(options, "failed")
+        }
+        if !(status is .Code(0)) && state.probe_pin {
+            if !blocked_pin(options, root) { state.probe_pin = false }
+        }
+        if app.is_some() { log("Previous application is still running.") }
+        else if !current.is_empty() { restore = true }
+        std.sys.Fs.remove(output) ?? ()
+    } else if state.pending {
+        log("Discarding outdated build.")
+        std.sys.Fs.remove(output) ?? ()
+    } else {
+        state.probe_pin = false
+        if !options.plain { status_line_dim(options, "Built", "${elapsed}ms", "32") }
+        if options.plain || options.verbose { log("built $output") }
+        if !previous.is_empty() {
+            std.sys.Fs.remove(previous) ?? ()
+            previous = ""
+        }
+        state.switching = true
+        switching_at = std.sys.Clock.now()
+        state.deadline = switching_at.saturating_add(options.stop_timeout)
+        interrupt(mut app, options.stop_signal)
+    }
+}
+
+priv fn handle_switch(
+    options: Options,
+    root: str,
+    output: str,
+    signals: std.sys.SignalWatcher,
+    triggered: u64,
+    switching_at: u64,
+    mut state: Schedule,
+    mut app: Option<std.sys.IoChild>,
+    mut current: str,
+    mut previous: str,
+    mut startup_deadline: u64,
+    mut guard: LoopGuard,
+    mut restore: bool,
+) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, Groups } fails { std.sys.IoError } {
+    state.switching = false
+    if std.sys.Signals.try_recv(signals)?.is_some() { return true }
+    if state.pending {
+        std.sys.Fs.remove(output) ?? ()
+        return false
+    }
+    if start_app(mut app, output, root, options) {
+        previous = current.clone()
+        current = output.clone()
+        let launched = std.sys.Clock.now()
+        guard.finished = launched
+        startup_deadline = launched + STARTUP_NS
+        if options.verbose {
+            log("Switch ${(launched - switching_at) / 1000000}ms, trigger to launch ${(launched - triggered) / 1000000}ms")
+        }
+        restore = false
+    } else {
+        std.sys.Fs.remove(output) ?? ()
+        restore = true
+    }
+    false
+}
+
+priv fn prepare_output(dir: str, generation: u64, mut output: str, mut current: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Env } {
+    // Keep the output in place for Blood's cache. Preserve the running
+    // version separately before any build can replace that output.
+    if std.os.windows() {
+        // Windows locks an active executable. Keep it intact for rollback.
+        output = "$dir/app-$generation.exe"
+    } else if current == output {
+        let snapshot = "$dir/app-backup-$generation"
+        if (try std.sys.Fs.copy_file_with(current, snapshot, std.sys.CopyOptions { overwrite: .FailIfExists })) is .Err(e) {
+            log("Cannot save the previous executable. Skipping this build. ${e.kind.message()}")
+            return false
+        }
+        if std.sys.which(snapshot, .BinaryOnly).is_none() {
+            std.sys.Fs.remove(snapshot) ?? ()
+            log("The previous snapshot is not executable. Skipping this build.")
+            return false
+        }
+        current = snapshot.clone()
+    }
+    true
+}
+
+priv fn start_next_job(
+    options: Options,
+    root: str,
+    task: str,
+    label: str,
+    dir: str,
+    mut state: Schedule,
+    mut guard: LoopGuard,
+    mut generation: u64,
+    mut triggered: u64,
+    mut started: u64,
+    mut output: str,
+    mut current: str,
+    mut job: Option<std.sys.IoChild>,
+) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    if options.loop_guard && generation > 0 && throttle(mut guard, state.changed) {
+        status_line(options, "Warning", "Possible reload loop. Pausing for 5s. Check for writes to watched files.", "33")
+        set_title(options, "paused")
+        state.cooldown = std.sys.Clock.now().saturating_add(5000000000)
+        return
+    }
+    state.cooldown = 0
+    state.pending = false
+    generation += 1
+    let preparing = std.sys.Clock.now()
+    triggered = if generation == 1 { preparing } else { state.changed }
+    if !prepare_output(dir, generation, mut output, mut current) { return }
+    started = std.sys.Clock.now()
+    if !options.plain && generation > 1 {
+        if options.clear {
+            std.sys.Stdio.write_err_bytes("\x1b[2J\x1b[H") ?? ()
+        } else {
+            log("\x1b[2m────────────────────────────────\x1b[0m")
+        }
+    }
+    if options.verbose {
+        log("Trigger delay ${(preparing - triggered) / 1000000}ms, snapshot ${(started - preparing) / 1000000}ms")
+    }
+    let child = launch(command(options, output), .None, root)?
+    if options.plain { log("$task ${child.pid()}") }
+    else {
+        status_line_dim(options, label, "#$generation · PID ${child.pid()}", "36")
+        set_title(options, "${task}ing")
+    }
+    store_child(mut job, move child)
+}
+
 priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.SignalWatcher, mut w: watch.Watch) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
     let task = if options.checking { "check" } else if options.testing { "test" } else { "build" }
     let label = if options.testing { "Test" } else if options.checking { "Check" } else { "Build" }
+    defer set_title(options, "")
     let app: Option<std.sys.IoChild> = .None
-    defer stop(move app, "interrupt")
+    defer stop(move app, "interrupt", options.stop_signal, options.stop_timeout)
     let job: Option<std.sys.IoChild> = .None
-    defer stop(move job, task)
+    defer stop(move job, task, 15, options.stop_timeout)
     let guard = LoopGuard {}
     let state = Schedule { delay: options.delay }
     let user = exclusions(patterns(options))
@@ -46,7 +269,9 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
     let events: Vec<watch.Event> = []
     let overflows: Vec<watch.Overflow> = []
     let root_prefix = if root.ends_with("/") { root.clone() } else { "$root/" }
-    let lock = lock_text()
+    let lock = lock_text(root)
+    let input_buf: Vec<u8> = []
+    let watch_stdin = !std.os.windows() && std.sys.Stdio.is_tty(0)
     let current = ""
     let previous = ""
     let startup_deadline: u64 = 0
@@ -61,6 +286,16 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
         let wait_ms = wait_for_events(state, job.is_some(), !previous.is_empty(), std.sys.Clock.now())
         collect(mut w, mut state, mut lock, mut cache, mut names, mut events, mut overflows, options, user, root, root_prefix, wait_ms)?
         if std.sys.Signals.try_recv(signals)?.is_some() { break }
+        if watch_stdin && poll_restart_input(mut input_buf) {
+            guard.streak = 0
+            state.cooldown = 0
+            state.pending = true
+            let manual_now = std.sys.Clock.now()
+            state.changed = manual_now
+            state.due = manual_now
+            state.max_due = manual_now
+            status_line(options, "Restart", "Manual restart requested", "36")
+        }
         let restore = false
         let now = std.sys.Clock.now()
         if !previous.is_empty() && now >= startup_deadline {
@@ -78,137 +313,40 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
         let result = poll(mut job)?
         if job.is_some() && options.timeout > 0 && std.sys.Clock.now() >= started.saturating_add(options.timeout) {
             status_line(options, "Timeout", "Stopping $task after ${options.timeout / 1000000}ms.", "31")
-            if !stop(std.mem.replace(mut job, .None), task) { return 1 }
+            if !stop(std.mem.replace(mut job, .None), task, 15, options.stop_timeout) { return 1 }
             result = .Some(.Unknown)
         }
         if result is .Some(status) {
-            guard.finished = std.sys.Clock.now()
-            let elapsed = (guard.finished - started) / 1000000
-            if options.verbose && options.plain { log("$task took ${elapsed}ms") }
-            if options.checking || options.testing {
-                if options.plain && options.testing {
-                    if status is .Code(0) { log("Tests passed.") }
-                    else { log("Tests failed (${describe(status)}). Waiting for changes.") }
-                } else if status is .Code(0) {
-                    status_line(options, label, "Passed in ${elapsed}ms", "32")
-                } else {
-                    status_line(options, label, "Failed after ${elapsed}ms. Waiting for changes.", "31")
-                }
-            } else if !(status is .Code(0)) || std.sys.which(output, .BinaryOnly).is_none() {
-                if options.plain { log("build failed (${describe(status)}). Waiting for changes.") }
-                else { status_line(options, "Build failed", "${elapsed}ms. Waiting for changes.", "31") }
-                if app.is_some() { log("Previous application is still running.") }
-                else if !current.is_empty() { restore = true }
-                std.sys.Fs.remove(output) ?? ()
-            } else if state.pending {
-                log("Discarding outdated build.")
-                std.sys.Fs.remove(output) ?? ()
-            } else {
-                if !options.plain { status_line(options, "Built", "${elapsed}ms", "32") }
-                if options.plain || options.verbose { log("built $output") }
-                if !previous.is_empty() {
-                    std.sys.Fs.remove(previous) ?? ()
-                    previous = ""
-                }
-                state.switching = true
-                switching_at = std.sys.Clock.now()
-                state.deadline = switching_at + 2000000000
-                interrupt(mut app)
-            }
+            handle_job_exit(options, root, task, label, status, output, started, mut guard, mut state, mut app, mut current, mut previous, mut restore, mut switching_at)
         }
         if state.switching && app.is_some() && std.sys.Clock.now() >= state.deadline {
             if !stop(std.mem.replace(mut app, .None), "force") { return 1 }
         }
         if state.switching && app.is_none() {
-            state.switching = false
-            if std.sys.Signals.try_recv(signals)?.is_some() { break }
-            if state.pending {
-                std.sys.Fs.remove(output) ?? ()
-                continue
-            }
-            if start_app(mut app, output, options) {
-                previous = current.clone()
-                current = output.clone()
-                let launched = std.sys.Clock.now()
-                guard.finished = launched
-                startup_deadline = launched + STARTUP_NS
-                if options.verbose {
-                    log("Switch ${(launched - switching_at) / 1000000}ms, trigger to launch ${(launched - triggered) / 1000000}ms")
-                }
-                restore = false
-            } else {
-                std.sys.Fs.remove(output) ?? ()
-                restore = true
-            }
+            if handle_switch(options, root, output, signals, triggered, switching_at, mut state, mut app, mut current, mut previous, mut startup_deadline, mut guard, mut restore)? { break }
         }
         if restore && app.is_none() && !current.is_empty() {
             if std.sys.Signals.try_recv(signals)?.is_some() { break }
             log("Restarting previous build $current")
-            if !start_app(mut app, current, options) {
+            if !start_app(mut app, current, root, options) {
                 std.sys.Fs.remove(current) ?? ()
                 current = ""
             }
         }
         if job.is_none() && ready(state, std.sys.Clock.now()) {
             if std.sys.Signals.try_recv(signals)?.is_some() { break }
-            if options.loop_guard && generation > 0 && throttle(mut guard, state.changed) {
-                status_line(options, "Warning", "Possible reload loop. Pausing for 5s. Check for writes to watched files.", "33")
-                state.cooldown = std.sys.Clock.now().saturating_add(5000000000)
-                continue
-            }
-            state.cooldown = 0
-            state.pending = false
-            if state.probe_pin {
-                if blocked_pin(options) {
-                    if app.is_some() { log("Previous application is still running.") }
-                    else if !current.is_empty() {
-                        if !start_app(mut app, current, options) { current = "" }
-                    }
-                    log("Waiting for changes.")
-                    continue
-                }
-                state.probe_pin = false
-            }
-            generation += 1
-            let preparing = std.sys.Clock.now()
-            triggered = if generation == 1 { preparing } else { state.changed }
-            // Keep the output in place for Blood's cache. Preserve the running
-            // version separately before any build can replace that output.
-            if std.os.windows() {
-                // Windows locks an active executable. Keep it intact for rollback.
-                output = "$dir/app-$generation.exe"
-            } else if current == output {
-                let snapshot = "$dir/app-backup-$generation"
-                if (try std.sys.Fs.copy_file_with(current, snapshot, std.sys.CopyOptions { overwrite: .FailIfExists })) is .Err(e) {
-                    log("Cannot save the previous executable. Skipping this build. ${e.kind.message()}")
-                    continue
-                }
-                if std.sys.which(snapshot, .BinaryOnly).is_none() {
-                    std.sys.Fs.remove(snapshot) ?? ()
-                    log("The previous snapshot is not executable. Skipping this build.")
-                    continue
-                }
-                current = snapshot.clone()
-            }
-            started = std.sys.Clock.now()
-            if options.verbose {
-                log("Trigger delay ${(preparing - triggered) / 1000000}ms, snapshot ${(started - preparing) / 1000000}ms")
-            }
-            let child = launch(command(options, output))?
-            if options.plain { log("$task ${child.pid()}") }
-            else {
-                status_line(options, label, "#$generation · PID ${child.pid()}", "36")
-            }
-            store_child(mut job, move child)
+            start_next_job(options, root, task, label, dir, mut state, mut guard, mut generation, mut triggered, mut started, mut output, mut current, mut job)?
         }
     }
-    let build_done = stop(std.mem.replace(mut job, .None), task)
-    let app_done = stop(std.mem.replace(mut app, .None), if state.switching { "force" } else { "interrupt" })
+    let build_done = stop(std.mem.replace(mut job, .None), task, 15, options.stop_timeout)
+    let app_done = stop(std.mem.replace(mut app, .None), if state.switching { "force" } else { "interrupt" }, options.stop_signal, options.stop_timeout)
     if build_done && app_done { 0 } else { 1 }
 }
 
 priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
-    if !std.sys.Fs.exists("package.blood")? && ((options.entry.is_empty() && !options.testing && !options.checking && !options.doctor) || !std.sys.Fs.exists("workspace.blood")?) {
+    let target = if options.dir.is_empty() { "." } else { options.dir.clone() }
+    let root = project_path(std.sys.Fs.resolve(target)?)
+    if !std.sys.Fs.exists("$root/package.blood")? && ((options.entry.is_empty() && !options.testing && !options.checking && !options.doctor) || !std.sys.Fs.exists("$root/workspace.blood")?) {
         log("Run reblood in a Blood package directory, or use --entry at the workspace root.")
         return 2
     }
@@ -216,10 +354,9 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
         log("Cannot find blood. Add the official Blood CLI to PATH.")
         return 1
     }
-    if options.doctor && !diagnose(options)? { return 1 }
+    if options.doctor && !diagnose(options, root)? { return 1 }
     let signals = std.sys.Signals.open([.Int, .Term])?
     defer std.sys.Signals.close(move signals) ?? ()
-    let root = project_path(std.sys.Fs.resolve(".")?)
     let base = root.clone()
     for part in options.tmp_dir.split("/") {
         base.push("/$part")
@@ -244,7 +381,11 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
         return 0
     }
     if options.plain { log("Watching $root. Press Ctrl-C to stop.") }
-    else { status_line(options, "Watching", "$root  ·  Ctrl-C to stop", "36") }
+    else {
+        let hint = if !std.os.windows() && std.sys.Stdio.is_tty(0) { "  ·  type rs + Enter to restart  ·  Ctrl-C to stop" } else { "  ·  Ctrl-C to stop" }
+        status_line_dim(options, "Watching", "$root$hint", "36")
+        set_title(options, "watching")
+    }
     watch_project(options, root, tmp.path(), signals, mut w)?
 }
 
@@ -271,7 +412,7 @@ pub fn main() -> u8 {
             }
         }
         if options.init {
-            let path = if options.config.is_empty() { DEFAULT_CONFIG } else { options.config.clone() }
+            let path = config_path(options)
             if (try init_config(path)) is .Err(e) {
                 log("Cannot create $path. Existing files are never overwritten. ${e.kind.message()}")
                 return 1

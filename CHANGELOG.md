@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.3.0)
+
+- Defer Blood checkout pin conflict probing until a build, check or test fails, removing the extra pre-build subprocess from healthy runs (`reblood doctor` continues to probe upfront).
+- Refactor the `watch_project` event loop into dedicated helpers for job exit, process handoff, output preparation and job startup.
+- Add `--stop-timeout` / `[run] stop_timeout` (default `2s`) and `--stop-signal` / `[run] stop_signal` (`SIGINT` or `SIGTERM`, default `SIGINT`) for POSIX graceful shutdown.
+- Add `--no-loop-guard` to override `watch.loop_guard` and `--clear` / `[log] clear` to clear interactive terminals before reloads.
+- Add opt-in `--env-file` / `[run] env_file` support to parse and inject environment variables into the launched app without overriding existing environment variables.
+- Add `-C` / `--dir` to run ReBlood against another project directory without changing the caller's working directory.
+- Add manual restart by typing `rs` and Enter in interactive POSIX terminals.
+- Refine interactive terminal output with bold status tags, dimmed details, subtle reload separators and OSC window titles (plain text remains unchanged when redirected or with `NO_COLOR`/`--no-color`).
+
 ## [0.2.1](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.2.1)
 
 - Use English throughout ReBlood's CLI, including status lines, help, diagnostics and updates.

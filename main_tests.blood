@@ -314,3 +314,88 @@ test "toolchain diagnostics accept only explicit outdated pin failures" {
     assert pin_conflict("blood: toolchain 0.0.99 is not installed").is_none()
     assert pin_conflict("blood: ./package.blood pins Blood invalid, which is older than the minimum allowed checkout pin 0.0.30; ...").is_none()
 }
+
+test "clear, loop guard and graceful shutdown flags parse and validate" {
+    let .Some(o) = parse(["--clear", "--no-loop-guard", "--stop-timeout", "5s", "--stop-signal", "SIGTERM"]) else { assert false; return }
+    assert o.clear
+    assert !o.loop_guard && o.loop_guard_set
+    assert o.stop_timeout == 5000000000 && o.stop_timeout_set
+    assert o.stop_signal == SIG_TERM && o.stop_signal_set
+    assert parse(["--stop-signal", "SIGKILL"]).is_none()
+    assert parse(["--stop-signal", "sigterm"]).is_none()
+    assert parse(["--stop-timeout", "abc"]).is_none()
+    assert parse(["--stop-timeout", "18446744074s"]).is_none()
+    let defaults = Options {}
+    assert defaults.stop_timeout == DEFAULT_STOP_TIMEOUT_NS
+    assert defaults.stop_signal == SIG_INT
+    assert defaults.loop_guard && !defaults.clear
+}
+
+test "run and log config sections apply and CLI flags take precedence" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("reblood-cfg")?
+        defer tmp.close() ?? ()
+        let cfg = "${tmp.path()}/reblood.toml"
+        std.sys.write_text(cfg, "[watch]\nloop_guard = true\n[run]\nstop_timeout = \"3s\"\nstop_signal = \"SIGTERM\"\n[log]\nclear = true\n")?
+        let .Some(o) = parse(["-c", cfg.clone(), "--no-loop-guard", "--stop-timeout", "1s"]) else { assert false; return }
+        assert load_config(mut o)
+        assert !o.loop_guard
+        assert o.stop_timeout == 1000000000
+        assert o.stop_signal == SIG_TERM
+        assert o.clear
+        let bad = "${tmp.path()}/bad.toml"
+        std.sys.write_text(bad, "[run]\nstop_signal = \"SIGKILL\"\n")?
+        let .Some(bo) = parse(["-c", bad.clone()]) else { assert false; return }
+        assert !load_config(mut bo)
+    }
+}
+
+test "env file parser handles quotes, comments, export and preserves base env" {
+    provide { std.sys.Host } {
+        let raw = "# comment\n\nPORT=8080\nexport HOST=\"127.0.0.1\"  \nMSG=\"你好\\nBlood🩸\"\nDUP=first\nDUP=second\nRAW='a b\\nc'\nESCAPED=\"line1\\nline2\"\nEMPTY=\n"
+        let .Some(parsed) = parse_env_entries(raw, ".env") else { assert false; return }
+        assert parsed.len() == 8
+        assert parsed[0] == "PORT=8080"
+        assert parsed[1] == "HOST=127.0.0.1"
+        assert parsed[2] == "MSG=你好\nBlood🩸"
+        assert parsed[5] == "RAW=a b\\nc"
+        assert parsed[6] == "ESCAPED=line1\nline2"
+        assert parsed[7] == "EMPTY="
+        let merged = merge_env_entries(["PORT=9000", "BLOOD_PROFILE_STATS_FD=3"], parsed)
+        assert merged.len() == 7
+        assert merged[0] == "PORT=9000"
+        assert merged[3] == "DUP=second"
+        assert parse_env_entries("INVALID_NO_EQUALS", ".env").is_none()
+        assert parse_env_entries("1BAD=value", ".env").is_none()
+        assert parse_env_entries("OK=bad\0val", ".env").is_none()
+        let .Some(o) = parse(["--env-file", ".env.local"]) else { assert false; return }
+        assert o.env_file == ".env.local" && o.env_file_set
+        assert parse(["--env-file", "../outside.env"]).is_none()
+    }
+}
+
+test "gitignored custom env_file still triggers reloads" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("env-ignore")?
+        defer tmp.close() ?? ()
+        let root = tmp.path()
+        std.sys.write_text("$root/.gitignore", ".env.local\n")?
+        std.sys.write_text("$root/.env.local", "FOO=bar\n")?
+        let options = Options { env_file: ".env.local" }
+        let user = exclusions(patterns(options))
+        let cache = new_filter_cache()
+        assert included_cached(mut cache, ".env.local", root, user, options)
+        assert !included_cached(mut cache, ".env.other", root, user, options)
+    }
+}
+
+test "project directory flag resolves default config path" {
+    let .Some(o) = parse(["-C", "examples/web"]) else { assert false; return }
+    assert o.dir == "examples/web"
+    assert config_path(o) == "examples/web/.reblood.toml"
+    let .Some(explicit) = parse(["--dir", "examples/web", "-c", "custom.toml"]) else { assert false; return }
+    assert config_path(explicit) == "custom.toml"
+    assert parse(["-C", "a", "--dir", "b"]).is_none()
+    assert parse(["init", "-C", "sub"]).is_some()
+    assert parse(["init", "-C", "sub", "--test"]).is_none()
+}

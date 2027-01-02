@@ -41,8 +41,9 @@ priv fn wait_for_events(state: Schedule, busy: bool, monitoring: bool, now: u64)
     std.num.min(limit, (due - now - 1) / 1000000 + 1)
 }
 
-priv fn lock_text() -> str needs { std.sys.Fs } {
-    std.sys.Fs.read_text("package.lock") ?? ""
+priv fn lock_text(root: str = "") -> str needs { std.sys.Fs } {
+    let path = if root.is_empty() { "package.lock" } else { "$root/package.lock" }
+    std.sys.Fs.read_text(path) ?? ""
 }
 
 priv fn project_path(path: str) -> str {
@@ -74,7 +75,7 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
         if !affected_cached(mut cache, mut names, root, rel, user, options, event.kind) { continue }
         if rel == "package.blood" || rel == "workspace.blood" { state.probe_pin = true }
         if rel == "package.lock" {
-            let latest = lock_text()
+            let latest = lock_text(root)
             if latest == lock { continue }
             lock = latest
         }

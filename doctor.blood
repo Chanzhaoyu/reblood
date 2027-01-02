@@ -9,15 +9,16 @@ priv fn clang_supported(banner: str, arm: bool) -> bool {
     major >= minimum
 }
 
-priv fn diagnose(options: Options) -> bool needs { std.sys.Process, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+priv fn diagnose(options: Options, cwd: str = "") -> bool needs { std.sys.Process, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
     log("ReBlood $VERSION")
     let blood = execute(["blood", "--version"])?
     status_line(options, "CLI", blood, "36")
     if std.sys.Env.var("BLOOD_TOOLCHAIN") is .Some(value) { log("BLOOD_TOOLCHAIN=$value") }
-    if blocked_pin(options) { return false }
+    if blocked_pin(options, cwd) { return false }
     // Let Blood resolve parent workspaces, checkout pins and explicit overrides.
     // --version alone bypasses dispatch. Frozen check cannot fetch a toolchain.
     let cmd = std.sys.argv_command(["blood", "--frozen", "--no-color", "check"])
+    cmd.cwd = cwd.clone()
     cmd.stderr = .Inherit
     cmd.stdout = .Inherit
     cmd.timeout_ns = 120000000000
@@ -63,9 +64,10 @@ priv fn pin_conflict(message: str) -> Option<str> {
     .None
 }
 
-priv fn blocked_pin(options: Options) -> bool needs { std.sys.Process, std.sys.Stdio } {
+priv fn blocked_pin(options: Options, cwd: str = "") -> bool needs { std.sys.Process, std.sys.Stdio } {
     // Unlike --version, help for a project command performs checkout dispatch.
     let cmd = std.sys.argv_command(["blood", "--frozen", "--no-color", "check", "--help"])
+    cmd.cwd = cwd.clone()
     cmd.stdout = .Capture
     cmd.stderr = .Capture
     cmd.timeout_ns = 3000000000

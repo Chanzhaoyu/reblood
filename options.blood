@@ -1,13 +1,30 @@
 namespace reblood
 
-priv const USAGE: str = "Usage: reblood [doctor | init | update [--check] | uninstall] [-c FILE] [OPTIONS] [-- ARGS...]"
-priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  doctor             Check the project, toolchain, temporary directory and watcher\n  --check            Run blood check on save without launching the app\n  --timeout TIME     Limit builds, checks and tests, e.g. 60s (default: 0ms, unlimited)\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  update --check     Check for updates without installing\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 50ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          Show triggers and timing for each stage\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
+priv const USAGE: str = "Usage: reblood [doctor | init | update [--check] | uninstall] [-C DIR] [-c FILE] [OPTIONS] [-- ARGS...]"
+priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  doctor             Check the project, toolchain, temporary directory and watcher\n  --check            Run blood check on save without launching the app\n  --timeout TIME     Limit builds, checks and tests, e.g. 60s (default: 0ms, unlimited)\n  --stop-timeout TIME  Grace period before force-killing the app, e.g. 2s (default)\n  --stop-signal SIG  Graceful stop signal on POSIX: SIGINT (default) or SIGTERM\n  --env-file FILE    Load environment variables from FILE for the app\n  --no-loop-guard    Disable automatic pause on rapid reload loops\n  --clear            Clear the terminal before starting a reload (TTY only)\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  update --check     Check for updates without installing\n  init               Create .reblood.toml without overwriting an existing file\n  -C, --dir DIR      Run in target project directory\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 50ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          Show triggers and timing for each stage\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
+
+priv const DEFAULT_STOP_TIMEOUT_NS: u64 = 2000000000
+priv const SIG_INT: i32 = 2
+priv const SIG_TERM: i32 = 15
+
+priv fn parse_signal(value: str) -> Option<i32> {
+    match value {
+        "SIGINT" => .Some(SIG_INT),
+        "SIGTERM" => .Some(SIG_TERM),
+        _ => .None,
+    }
+}
+
+priv fn signal_name(sig: i32) -> str {
+    if sig == SIG_TERM { "SIGTERM" } else { "SIGINT" }
+}
 
 priv fn valid_glob(value: str) -> bool {
     !value.is_empty() && !value.contains("\n") && !value.contains("\r") && value != "/"
 }
 
 priv struct Options {
+    dir: str = "",
     config: str = "",
     updating: bool = false,
     check_update: bool = false,
@@ -29,7 +46,15 @@ priv struct Options {
     doctor: bool = false,
     timeout: u64 = 0,
     timeout_set: bool = false,
+    stop_timeout: u64 = DEFAULT_STOP_TIMEOUT_NS,
+    stop_timeout_set: bool = false,
+    stop_signal: i32 = SIG_INT,
+    stop_signal_set: bool = false,
+    env_file: str = "",
+    env_file_set: bool = false,
     loop_guard: bool = true,
+    loop_guard_set: bool = false,
+    clear: bool = false,
     verbose: bool = false,
     plain: bool = false,
     help: bool = false,
@@ -74,7 +99,7 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
     while i < args.len() {
         let key = args[i]
         i += 1
-        if o.init && key != "-c" && key != "--config" && key != "--help" { return .None }
+        if o.init && key != "-C" && key != "--dir" && key != "-c" && key != "--config" && key != "--help" { return .None }
         if key == "--" {
             o.args_set = true
             if o.testing || o.checking || o.doctor { return .None }
@@ -83,6 +108,8 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
         }
         if key == "--check" { o.checking = true }
         else if key == "--test" { o.testing = true }
+        else if key == "--clear" { o.clear = true }
+        else if key == "--no-loop-guard" { o.loop_guard = false; o.loop_guard_set = true }
         else if key == "--help" { o.help = true }
         else if key == "--version" { o.version = true }
         else if key == "--verbose" { o.verbose = true }
@@ -91,7 +118,10 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
             if i == args.len() || args[i].is_empty() || args[i].starts_with("-") { return .None }
             let value = args[i]
             i += 1
-            if key == "-c" || key == "--config" {
+            if key == "-C" || key == "--dir" {
+                if !o.dir.is_empty() { return .None }
+                o.dir = value.clone()
+            } else if key == "-c" || key == "--config" {
                 if !o.config.is_empty() { return .None }
                 o.config = value.clone()
             } else if key == "--tmp-dir" {
@@ -108,6 +138,18 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
                 let .Some(ns) = duration(value) else { return .None }
                 o.timeout_set = true
                 o.timeout = ns
+            } else if key == "--stop-timeout" {
+                let .Some(ns) = duration(value) else { return .None }
+                o.stop_timeout_set = true
+                o.stop_timeout = ns
+            } else if key == "--stop-signal" {
+                let .Some(sig) = parse_signal(value) else { return .None }
+                o.stop_signal_set = true
+                o.stop_signal = sig
+            } else if key == "--env-file" {
+                if !safe_path(value) { return .None }
+                o.env_file_set = true
+                o.env_file = value.clone()
             } else if key == "--delay" {
                 let .Some(ns) = duration(value) else { return .None }
                 o.delay_set = true

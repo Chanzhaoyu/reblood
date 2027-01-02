@@ -57,10 +57,10 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ## Releases / 发布包
 
-[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.2.1:
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.3.0:
 
 ```sh
-archive=reblood-0.2.1-macos-arm64.tar.gz
+archive=reblood-0.3.0-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version

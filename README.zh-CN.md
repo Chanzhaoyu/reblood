@@ -50,6 +50,11 @@ Windows 将命令中的 `./bin/reblood` 换成 `.\reblood.exe`。如果已装到
 | 检查项目、工具链和文件监听 | `./bin/reblood doctor` |
 | 保存时只检查代码，不启动应用 | `./bin/reblood --check` |
 | 限制单次构建时间为 60 秒 | `./bin/reblood --timeout 60s` |
+| 监听指定目录中的项目 | `./bin/reblood -C path/to/project` |
+| 自定义优雅关闭信号与超时（POSIX） | `./bin/reblood --stop-signal SIGTERM --stop-timeout 5s` |
+| 从 `.env` 加载环境变量 | `./bin/reblood --env-file .env` |
+| 重载前清屏（仅终端） | `./bin/reblood --clear` |
+| 关闭死循环暂停保护 | `./bin/reblood --no-loop-guard` |
 | 保存后运行测试 | `./bin/reblood --test` |
 | 项目未声明入口时指定主函数 | `./bin/reblood --entry demo.main` |
 | 把参数传给应用 | `./bin/reblood -- --port 8080` |

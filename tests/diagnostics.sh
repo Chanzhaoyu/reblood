@@ -39,7 +39,7 @@ grep -q 'watcher attached' "$log"
 unset BLOOD_TOOLCHAIN
 start --check
 until_ok grep -q 'Toolchain conflict' "$log"
-if grep -Eq '^check [0-9]|blood rewrite' "$log"; then exit 1; fi
+if grep '^\[Toolchain conflict\]' "$log" | grep -Fq 'blood rewrite'; then exit 1; fi
 echo 'Package { name: "demo" }' >package.blood
 until_ok grep -q 'Passed in' "$log"
 : >"$log"

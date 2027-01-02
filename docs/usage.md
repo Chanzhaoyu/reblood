@@ -10,7 +10,11 @@ Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a
 | --- | --- | --- |
 | `tmp_dir` | `--tmp-dir DIR` | `"tmp"`，项目内的相对目录，不允许 `..` 和符号链接 |
 | `build.timeout` | `--timeout TIME` | `"0ms"`，默认不限时。可用 `"60s"` 等非负整数秒或毫秒。单次构建、检查或测试超时会停止该任务，保留运行中的应用 |
-| `watch.loop_guard` | — | `true`，连续 10 次在任务执行期间或完成、启动后 200ms 内触发下一轮任务时暂停 5 秒。保留待处理修改。自动生成文件应优先加入忽略规则 |
+| `run.stop_timeout` | `--stop-timeout TIME` | `"2000ms"`，POSIX 重启时等待旧进程组优雅退出的宽限时间，超时后强杀 |
+| `run.stop_signal` | `--stop-signal SIG` | `"SIGINT"`，POSIX 优雅关闭信号，支持 `"SIGINT"` 或 `"SIGTERM"` |
+| `run.env_file` | `--env-file FILE` | `""`（默认不加载）。指定项目内相对路径后，在启动应用前读取并注入未覆盖的 UTF-8 环境变量（文件内同名键后者覆盖前者） |
+| — | `-C, --dir DIR` | 当前目录。指定目标项目目录，默认配置与临时目录随之解析到该目录（显式 `-c` 仍按调用路径解析） |
+| `watch.loop_guard` | `--no-loop-guard` | `true`，连续 10 次在任务执行期间或完成、启动后 200ms 内触发下一轮任务时暂停 5 秒。保留待处理修改。可用 `--no-loop-guard` 临时关闭。自动生成文件应优先加入忽略规则 |
 | `watch.delay` | `--delay TIME` | `"50ms"`，最后一次修改后等待非负整数毫秒或秒。连续修改时，从首次修改起最多防抖 2 秒或配置时长，取较大值 |
 | `watch.exclude_dir` | — | `["node_modules"]`，设置时替换默认列表。单个目录名匹配任意层级，带斜杠的路径相对于项目根目录 |
 | `watch.ignore` | `--ignore GLOB` | `[]`，相对根目录的忽略规则，如 `["generated/**", "**/*.gen.blood"]` |
@@ -19,6 +23,7 @@ Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a
 | `build.args` | `-- ARGS...` | `[]`，原样传给应用，如 `["--port", "8080"]` |
 | `log.verbose` | `--verbose` | `false`，显示触发文件和耗时 |
 | `log.no_color` | `--no-color` | `false`，禁用工具和编译器彩色输出 |
+| `log.clear` | `--clear` | `false`，在交互终端（TTY）开始新一轮重载前清屏 |
 
 CLI values override configuration. Repeated `--ignore` and `--include-ext` append to the configured lists. Both `--check` and `--test` ignore configured entry and arguments and reject explicit `--entry` or `--`.
 
@@ -26,7 +31,7 @@ CLI values override configuration. Repeated `--ignore` and `--include-ext` appen
 
 ## 诊断与检查
 
-ReBlood 的 CLI 提示使用英文。首次运行任务、项目根目录清单变更或监听溢出时，ReBlood 会通过 Blood 的离线命令检查工具链选择。如果 Blood 明确拒绝过旧的版本，ReBlood 会提示固定版本、最低版本与处理办法，并继续监听。修正清单后保存即可重试。使用 `--verbose` 可查看原始诊断。ReBlood 不会自动改写项目或覆盖 `BLOOD_TOOLCHAIN`。
+ReBlood 的 CLI 提示使用英文。构建、检查或测试非零退出后，ReBlood 会通过 Blood 的离线命令诊断旧版工具链 pin 冲突；`reblood doctor` 仍会在运行前主动检查。如果 Blood 明确拒绝过旧的版本，ReBlood 会提示固定版本、最低版本与处理办法，并继续监听。修正清单后保存即可重试。使用 `--verbose` 可查看原始诊断。ReBlood 不会自动改写项目或覆盖 `BLOOD_TOOLCHAIN`。
 
 `reblood doctor` 读取项目配置，显示 Blood 命令行版本和显式工具链选择，运行 `blood --frozen --no-color check`。由 Blood 自己解析工作区和版本固定值。冻结检查不会下载编译器或依赖，缺少缓存时请检查版本并运行 `blood pkg fetch`。诊断还会检查 `BLOOD_CC` 或 `clang` 的版本、临时目录可写性和实际监听能力。失败时返回非零状态。诊断不启动应用，无法代替完整的编译和链接测试。
 
@@ -38,7 +43,8 @@ ReBlood 的 CLI 提示使用英文。首次运行任务、项目根目录清单�
 - `.git`, `.blood`, session directories and the configured temporary directory are skipped. Explicit exclusions take precedence over root `package.blood`, `package.lock` and `.env`. Other files follow nested `.gitignore` rules.
 - 修改 `.gitignore` 时，ReBlood 更新对应规则，仅扫描此前跳过、现在重新可见的目录。单独修改规则不会触发构建。
 - 每次运行在临时目录中创建独立的 `.reblood.blood-tmp-*` 子目录。正常退出仅删除本次子目录。Blood 的编译器和依赖缓存继续由 Blood 管理。
-- 监听规则只决定何时触发任务。Blood 决定编译哪些文件。修改 `.env` 会触发重建，ReBlood 不加载其中的变量。前端文件变化触发 Blood 重建，浏览器需手动刷新。
+- 交互终端（POSIX TTY）下输入 `rs` 并回车可立即手动重启当前任务；Windows 暂不支持 `rs` 手动重启、优雅关闭信号和 `update`/`uninstall`。
+- 监听规则只决定何时触发任务。Blood 决定编译哪些文件。修改 `.env` 会触发重建；默认不加载其中的变量，显式配置 `--env-file` 或 `[run] env_file` 后才会在启动应用前注入（不覆盖已有系统环境变量）。前端文件变化触发 Blood 重建，浏览器需手动刷新。
 
 ## 构建缓存与耗时
 
