@@ -1,7 +1,7 @@
 namespace reblood
 
-priv const USAGE: str = "Usage: reblood [init | update [--check] | uninstall] [-c FILE] [OPTIONS] [-- ARGS...]"
-priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  update --check     仅检查新版本，不安装\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 50ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          显示触发原因和各阶段耗时\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
+priv const USAGE: str = "Usage: reblood [doctor | init | update [--check] | uninstall] [-c FILE] [OPTIONS] [-- ARGS...]"
+priv const HELP: str = "Watch the current project for changes. Press Ctrl-C to stop.\n  doctor             检查项目、工具链、临时目录和文件监听\n  --check            保存时执行 blood check，不启动应用\n  --timeout TIME     构建、检查或测试超时，例如 60s（默认 0ms，不限时）\n  uninstall          Uninstall the current binary (-y or --yes skips confirmation)\n  update             Update the installed ReBlood binary\n  update --check     仅检查新版本，不安装\n  init               Create .reblood.toml without overwriting an existing file\n  -c, --config FILE  Specify a config file\n  --tmp-dir DIR      Temporary directory inside the project (default: tmp)\n  --entry NAME       Specify the program entry point\n  --delay TIME       Debounce delay after save, e.g. 50ms (default) or 1s\n  --ignore GLOB      Exclude relative paths (repeatable), e.g. 'generated/**'\n  --include-ext EXT  Watch additional file extensions (repeatable), e.g. html\n  --test             Run blood test\n  --verbose          显示触发原因和各阶段耗时\n  --no-color         Disable colored output from ReBlood and blood\n  --help             Show this help message\n  --version          Show version"
 
 priv fn valid_glob(value: str) -> bool {
     !value.is_empty() && !value.contains("\n") && !value.contains("\r") && value != "/"
@@ -25,6 +25,11 @@ priv struct Options {
     ignores: Vec<str> = [],
     delay: u64 = DEFAULT_DELAY_NS,
     testing: bool = false,
+    checking: bool = false,
+    doctor: bool = false,
+    timeout: u64 = 0,
+    timeout_set: bool = false,
+    loop_guard: bool = true,
     verbose: bool = false,
     plain: bool = false,
     help: bool = false,
@@ -64,6 +69,7 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
         return .Some(o)
     }
     let i: u64 = 0
+    if args.len() > 0 && args[0] == "doctor" { o.doctor = true; i = 1 }
     if args.len() > 0 && args[0] == "init" { o.init = true; i = 1 }
     while i < args.len() {
         let key = args[i]
@@ -71,11 +77,12 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
         if o.init && key != "-c" && key != "--config" && key != "--help" { return .None }
         if key == "--" {
             o.args_set = true
-            if o.testing { return .None }
+            if o.testing || o.checking || o.doctor { return .None }
             o.args = args.slice(i, args.len())
             break
         }
-        if key == "--test" { o.testing = true }
+        if key == "--check" { o.checking = true }
+        else if key == "--test" { o.testing = true }
         else if key == "--help" { o.help = true }
         else if key == "--version" { o.version = true }
         else if key == "--verbose" { o.verbose = true }
@@ -97,6 +104,10 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
             } else if key == "--entry" {
                 if !o.entry.is_empty() { return .None }
                 o.entry = value.clone()
+            } else if key == "--timeout" {
+                let .Some(ns) = duration(value) else { return .None }
+                o.timeout_set = true
+                o.timeout = ns
             } else if key == "--delay" {
                 let .Some(ns) = duration(value) else { return .None }
                 o.delay_set = true
@@ -107,14 +118,15 @@ priv fn parse(args: Vec<str>) -> Option<Options> {
             } else { return .None }
         }
     }
-    if o.testing && !o.entry.is_empty() { return .None }
+    if (o.testing && o.checking) || (o.doctor && (o.testing || o.checking)) { return .None }
+    if (o.testing || o.checking) && !o.entry.is_empty() { return .None }
     .Some(o)
 }
 
 priv fn command(options: Options, output: str) -> Vec<str> {
     let argv: Vec<str> = ["blood"]
     if options.plain { argv.push("--no-color") }
-    if options.testing {
+    if options.checking { argv.push("check") } else if options.testing {
         argv.push("test")
     } else {
         argv.push("build")

@@ -9,6 +9,8 @@ Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a
 | TOML | CLI | Default / 规则 |
 | --- | --- | --- |
 | `tmp_dir` | `--tmp-dir DIR` | `"tmp"`，项目内的相对目录，不允许 `..` 和符号链接 |
+| `build.timeout` | `--timeout TIME` | `"0ms"`，默认不限时。可用 `"60s"` 等非负整数秒或毫秒。单次构建、检查或测试超时会停止该任务，保留运行中的应用 |
+| `watch.loop_guard` | — | `true`，连续 10 次在任务执行期间或完成、启动后 200ms 内触发下一轮任务时暂停 5 秒。保留待处理修改。自动生成文件应优先加入忽略规则 |
 | `watch.delay` | `--delay TIME` | `"50ms"`，最后一次修改后等待非负整数毫秒或秒。连续修改时，从首次修改起最多防抖 2 秒或配置时长，取较大值 |
 | `watch.exclude_dir` | — | `["node_modules"]`，设置时替换默认列表。单个目录名匹配任意层级，带斜杠的路径相对于项目根目录 |
 | `watch.ignore` | `--ignore GLOB` | `[]`，相对根目录的忽略规则，如 `["generated/**", "**/*.gen.blood"]` |
@@ -18,13 +20,19 @@ Run `reblood init` to create `.reblood.toml` or `reblood init -c web.toml` for a
 | `log.verbose` | `--verbose` | `false`，显示触发文件和耗时 |
 | `log.no_color` | `--no-color` | `false`，禁用工具和编译器彩色输出 |
 
-CLI values override configuration. Repeated `--ignore` and `--include-ext` append to the configured lists. `--test` ignores configured entry and arguments and rejects explicit `--entry` or `--`.
+CLI values override configuration. Repeated `--ignore` and `--include-ext` append to the configured lists. Both `--check` and `--test` ignore configured entry and arguments and reject explicit `--entry` or `--`.
 
 命令行优先，只有 `--ignore` 和 `--include-ext` 采用追加方式，可重复使用。测试模式用 `reblood --test`，配置中的程序入口与参数自动跳过。
 
+## 诊断与检查
+
+`reblood doctor` 读取项目配置，显示 Blood 命令行版本和显式工具链选择，运行 `blood --frozen --no-color check`。由 Blood 自己解析工作区和版本固定值。冻结检查不会下载编译器或依赖，缺少缓存时请检查版本并运行 `blood pkg fetch`。诊断还会检查 `BLOOD_CC` 或 `clang` 的版本、临时目录可写性和实际监听能力。失败时返回非零状态。诊断不启动应用，无法代替完整的编译和链接测试。
+
+`reblood --check` 首次启动和保存后均执行 `blood check`。可以在包目录或工作区根目录使用，不能同时指定 `--test`、`--entry` 或 `--`。命令行的 `--timeout 0ms` 可以临时取消配置中的超时。终端使用彩色状态标签，重定向、`NO_COLOR` 和 `--no-color` 保留纯文本输出。
+
 ## Watch rules / 监听规则
 
-- ReBlood watches Blood sources, root `package.lock` and root `.env`. Only test mode includes `*_tests.blood`, `*_spec.blood` and `tests.blood`.
+- ReBlood watches Blood sources, root `package.lock` and root `.env`. Check and test modes include `*_tests.blood`, `*_spec.blood` and `tests.blood`.
 - `.git`, `.blood`, session directories and the configured temporary directory are skipped. Explicit exclusions take precedence over root `package.blood`, `package.lock` and `.env`. Other files follow nested `.gitignore` rules.
 - 修改 `.gitignore` 时，ReBlood 更新对应规则，仅扫描此前跳过、现在重新可见的目录。单独修改规则不会触发构建。
 - 每次运行在临时目录中创建独立的 `.reblood.blood-tmp-*` 子目录。正常退出仅删除本次子目录。Blood 的编译器和依赖缓存继续由 Blood 管理。

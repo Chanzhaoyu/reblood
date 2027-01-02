@@ -1,0 +1,40 @@
+namespace reblood
+
+priv fn clang_supported(banner: str, arm: bool) -> bool {
+    let apple = banner.starts_with("Apple clang version ")
+    let minimum: u64 = if !arm { 16 } else if apple { 17 } else { 18 }
+    let parts = banner.split("clang version ")
+    if parts.len() != 2 { return false }
+    let major = std.num.parse_u64(parts[1].split(".")[0]) ?? return false
+    major >= minimum
+}
+
+priv fn diagnose(options: Options) -> bool needs { std.sys.Process, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    log("ReBlood $VERSION")
+    let blood = execute(["blood", "--version"])?
+    status_line(options, "命令行", blood, "36")
+    if std.sys.Env.var("BLOOD_TOOLCHAIN") is .Some(value) { log("BLOOD_TOOLCHAIN=$value") }
+    // Let Blood resolve parent workspaces, checkout pins and explicit overrides.
+    // --version alone bypasses dispatch. Frozen check cannot fetch a toolchain.
+    let cmd = std.sys.argv_command(["blood", "--frozen", "--no-color", "check"])
+    cmd.stderr = .Inherit
+    cmd.stdout = .Inherit
+    cmd.timeout_ns = 120000000000
+    let checked = std.sys.Process.run_status(cmd)?.status is .Code(0)
+    if checked { status_line(options, "通过", "项目与 Blood 工具链检查通过。", "32") }
+    else { status_line(options, "失败", "请检查工具链版本、依赖缓存和源码。仅对可信项目手动指定 BLOOD_TOOLCHAIN。", "31") }
+    let cc = std.sys.Env.var("BLOOD_CC") ?? "clang"
+    let info = execute([cc.clone(), "--version"]) ?? ""
+    if info.is_empty() {
+        status_line(options, "失败", "无法运行 $cc，请检查 PATH 或 BLOOD_CC。", "31")
+        return false
+    }
+    let banner = info.lines()[0].clone()
+    let arm = !std.os.windows() && (info.contains("Target: arm64") || info.contains("Target: aarch64"))
+    if !clang_supported(banner, arm) {
+        status_line(options, "失败", "$banner。需要 Clang 16+，非 Windows ARM64 需要 Clang 18+ 或 Apple Clang 17+。", "31")
+        return false
+    }
+    status_line(options, "编译器", banner, "32")
+    checked
+}

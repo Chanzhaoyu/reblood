@@ -77,3 +77,21 @@ Test changes to timing with explicit events or a controllable clock. Use a readi
 - Keep the change focused. Leave generated executables, caches, credentials, and local paths out of the submission.
 
 The project uses the [MIT license](LICENSE). See that file for the copyright notice.
+
+## Versions and release checks
+
+Use Python 3 and Git for the verification scripts. Treat `package.blood` as the source of the ReBlood version and Blood pin. Run `python3 scripts/versions.py --sync` to update the compiled version and documentation. For a Blood upgrade, update the dependency lock and the four trusted download hashes separately. Run `python3 scripts/versions.py` to check the mirrors, dependency pins and generated installer. Before tagging, add the release heading and run `python3 scripts/versions.py --tag vX.Y.Z` with the intended tag. The packaging scripts repeat this check.
+
+Run `bash tests/diagnostics.sh "$PWD/reblood"` for check mode, doctor, job cancellation and feedback protection. Run `bash tests/versions.sh` for release metadata regression cases.
+
+## HTTP timing and resource checks
+
+Build the local release binary, then use a fresh CSV path for each run. The test needs Python 3, `ps` and `lsof` on macOS or Linux.
+
+```sh
+mkdir -p tmp
+python3 tests/reload.py ./reblood tmp/benchmark.csv
+python3 tests/reload.py ./reblood tmp/soak.csv --runs 1000 --sample 50
+```
+
+The test cycles through identical saves, comment edits and response changes. It disables loop protection for the deliberate burst. Each row measures build time, process switch time and elapsed time from atomic save to a matching HTTP response from the new PID. The test checks worker ownership and previous group exit on every reload. It samples watcher RSS, file descriptors and session files, then checks shutdown. Default failure thresholds above the initial sample are 64 MiB RSS, three descriptors and one extra file for the rollback snapshot. Set `--max-growth` in MiB to tune the RSS budget. Compare runs on the same machine and toolchain. The release workflow uploads the Linux benchmark separately from distribution files.

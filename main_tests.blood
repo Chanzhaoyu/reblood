@@ -103,7 +103,6 @@ test "update accepts stable versions only and never downgrades" {
     let .Some(install) = parse(["update"]) else { assert false; return }
     assert install.updating && !install.check_update
     assert parse(["update", "--check", "--check"]).is_none()
-    assert parse(["--check"]).is_none()
     assert parse(["update", "--test"]).is_none()
     assert parse(["update", "--", "arg"]).is_none()
 }
@@ -266,4 +265,44 @@ test "watch paths use the same separators as project filters" {
         assert project_path(path) == path
     }
     assert safe_path("build/tmp")
+}
+
+test "check mode watches tests without building an app" {
+    let .Some(o) = parse(["--check", "--no-color", "--timeout", "1500ms"]) else { assert false; return }
+    assert o.checking && !o.testing && o.timeout == 1500000000
+    let argv = command(o, "unused")
+    assert argv.len() == 3 && argv[0] == "blood" && argv[1] == "--no-color" && argv[2] == "check"
+    assert parse(["--check", "--test"]).is_none()
+    assert parse(["--check", "--", "arg"]).is_none()
+    assert parse(["--entry", "app.main", "--check"]).is_none()
+    assert parse(["--timeout", "2"]).is_none()
+    assert parse(["--timeout", "18446744074s"]).is_none()
+    assert parse(["doctor", "--check"]).is_none()
+    assert parse(["doctor", "-c", "demo.toml"]).is_some()
+}
+
+test "doctor checks the clang floor for the reported target" {
+    assert clang_supported("Apple clang version 17.0.0 (clang-17)", true)
+    assert !clang_supported("Apple clang version 16.0.0", true)
+    assert clang_supported("Ubuntu clang version 18.1.3", true)
+    assert !clang_supported("clang version 17.0.0", true)
+    assert clang_supported("clang version 16.0.0", false)
+    assert !clang_supported("clang version unknown", false)
+}
+
+test "reload guard counts jobs and resets after quiet edits" {
+    let guard = LoopGuard { finished: 300000000 }
+    for _ in 0..9 { assert !throttle(mut guard, 200000000) }
+    assert !throttle(mut guard, 500000001)
+    for _ in 0..9 { assert !throttle(mut guard, 500000000) }
+    assert throttle(mut guard, 310000000)
+    assert !throttle(mut guard, 310000000)
+}
+
+test "feedback cooldown keeps pending edits without busy polling" {
+    let state = Schedule { cooldown: 5000000000, delay: 0 }
+    update(mut state, 100)
+    assert !ready(state, 101)
+    assert wait_for_events(state, false, false, 101) == 100
+    assert ready(state, 5000000000)
 }

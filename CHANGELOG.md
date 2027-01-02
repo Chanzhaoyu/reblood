@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.2.0)
+
+- Add `reblood doctor` to check the project toolchain, configuration, compiler, temporary directory and watcher. Use `--check` to run Blood checks on save.
+- Add optional job timeouts and automatic throttling of rapid reload loops. Show status and elapsed time in interactive terminals.
+- Read release versions from the manifest, validate release metadata and add HTTP latency and resource measurements.
+
 ## [0.1.10](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.10)
 
 - Add `reblood update --check` on macOS and Linux to compare the installed version with the latest release without changing the installation.

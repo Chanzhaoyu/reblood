@@ -36,5 +36,5 @@ jobs:
       - name: Verify macOS ARM64 release packaging
         if: matrix.runner == 'ubuntu-24.04'
         run: |
-          version=$(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood)
+          version=$(python3 scripts/versions.py --field version)
           bash scripts/package-macos-cross.sh "v$version" "$RUNNER_TEMP/macos-cross"

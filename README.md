@@ -37,7 +37,7 @@ Invoke-WebRequest https://github.com/Chanzhaoyu/reblood/releases/latest/download
 
 [Homebrew](#homebrew) · [User install](#user-install) · [Build from source](#build-from-source)
 
-When you see `Watching`, ReBlood starts the first build and launches your app. Change a line of output and save. Look for `build` and `started` again in the terminal. For a web server, refresh your browser to see the change. Press Ctrl-C to stop.
+When the watcher starts, ReBlood starts the first build and launches your app. Change a line of output and save. Look for the new build status and process ID in the terminal. For a web server, refresh your browser to see the change. Press Ctrl-C to stop.
 
 ![The HTTP server keeps responding through a compile error and reloads after the fix.](docs/assets/demo.gif)
 
@@ -47,12 +47,17 @@ On Windows, replace `./bin/reblood` with `.\reblood.exe`. If ReBlood is on your 
 
 | Task | Command |
 | --- | --- |
+| Diagnose the project, compiler and file watcher | `./bin/reblood doctor` |
+| Check on save without running the app | `./bin/reblood --check` |
+| Limit each build to 60 seconds | `./bin/reblood --timeout 60s` |
 | Run tests on save | `./bin/reblood --test` |
 | Choose an entry point if the manifest omits one | `./bin/reblood --entry demo.main` |
 | Pass arguments to your app | `./bin/reblood -- --port 8080` |
 | Also watch HTML and CSS | `./bin/reblood --include-ext html --include-ext css` |
 | Show changed files and build times | `./bin/reblood --verbose` |
 | List all options | `./bin/reblood --help` |
+
+The terminal shows job status and elapsed time. Rapid feedback loops trigger a five-second pause. [Timeout and loop settings](docs/usage.md)
 
 ReBlood discards stale builds when you save several times in a row. If a new build fails to launch or exits with an error within 500 ms, ReBlood tries to restart the previous build once with the same arguments.
 

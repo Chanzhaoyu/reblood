@@ -2,7 +2,7 @@
 # Isolated CI installation. Do not change the developer's default toolchain.
 set -euo pipefail
 source "$(dirname "$0")/sha256.sh"
-version=0.0.30
+version=$(python3 "$(dirname "$0")/versions.py" --field toolchain)
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     host=macos-arm64

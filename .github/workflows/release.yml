@@ -32,6 +32,18 @@ jobs:
       - name: Build only this runner's native release archive
         if: matrix.cross != true
         run: bash scripts/package.sh "$GITHUB_REF_NAME" dist
+      - name: Measure Linux x86-64 HTTP reloads
+        if: matrix.host == 'linux-x86_64'
+        run: |
+          mkdir "$RUNNER_TEMP/benchmark"
+          tar -xzf dist/*-linux-x86_64.tar.gz -C "$RUNNER_TEMP/benchmark" reblood
+          python3 tests/reload.py "$RUNNER_TEMP/benchmark/reblood" "$RUNNER_TEMP/reload.csv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.host == 'linux-x86_64'
+        with:
+          name: reload-benchmark
+          path: ${{ runner.temp }}/reload.csv
+          if-no-files-found: error
       - name: Install pinned Zig cross linker
         if: matrix.cross == true
         run: bash scripts/setup-zig.sh

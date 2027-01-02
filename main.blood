@@ -1,19 +1,25 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.10"
+priv const VERSION: str = "0.2.0"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
 }
 
+priv fn status_line(options: Options, label: str, message: str, color: str) needs { std.sys.Stdio } {
+    if options.plain { log("[$label] $message") }
+    else { log("\x1b[${color}m[$label]\x1b[0m $message") }
+}
+
 priv const STARTUP_NS: u64 = 500000000
 
-priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, args: Vec<str>) -> bool needs { std.sys.Process, std.sys.Stdio } {
+priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, options: Options) -> bool needs { std.sys.Process, std.sys.Stdio } {
     let argv: Vec<str> = [path.clone()]
-    for arg in args { argv.push(arg.clone()) }
+    for arg in options.args { argv.push(arg.clone()) }
     match try launch(argv) {
         .Ok(child) => {
-            log("started ${child.pid()}")
+            if options.plain { log("started ${child.pid()}") }
+            else { status_line(options, "已启动", "PID ${child.pid()}", "32") }
             store_child(mut app, move child)
             true
         },
@@ -25,11 +31,13 @@ priv fn start_app(mut app: Option<std.sys.IoChild>, path: str, args: Vec<str>) -
 }
 
 priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.SignalWatcher, mut w: watch.Watch) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
-    let task = if options.testing { "test" } else { "build" }
+    let task = if options.checking { "check" } else if options.testing { "test" } else { "build" }
+    let label = if options.testing { "测试" } else if options.checking { "检查" } else { "构建" }
     let app: Option<std.sys.IoChild> = .None
     defer stop(move app, "interrupt")
     let job: Option<std.sys.IoChild> = .None
     defer stop(move job, task)
+    let guard = LoopGuard {}
     let state = Schedule { delay: options.delay }
     let user = exclusions(patterns(options))
     let cache = new_filter_cache()
@@ -67,13 +75,28 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
             current = if restore { previous.clone() } else { "" }
             previous = ""
         }
-        if poll(mut job)? is .Some(status) {
-            if options.verbose { log("$task took ${(std.sys.Clock.now() - started) / 1000000}ms") }
-            if options.testing {
-                if status is .Code(0) { log("Tests passed.") }
-                else { log("Tests failed (${describe(status)}). Waiting for changes.") }
+        let result = poll(mut job)?
+        if job.is_some() && options.timeout > 0 && std.sys.Clock.now() >= started.saturating_add(options.timeout) {
+            status_line(options, "超时", "$task 已超过 ${options.timeout / 1000000}ms，正在停止任务。", "31")
+            if !stop(std.mem.replace(mut job, .None), task) { return 1 }
+            result = .Some(.Unknown)
+        }
+        if result is .Some(status) {
+            guard.finished = std.sys.Clock.now()
+            let elapsed = (guard.finished - started) / 1000000
+            if options.verbose && options.plain { log("$task took ${elapsed}ms") }
+            if options.checking || options.testing {
+                if options.plain && options.testing {
+                    if status is .Code(0) { log("Tests passed.") }
+                    else { log("Tests failed (${describe(status)}). Waiting for changes.") }
+                } else if status is .Code(0) {
+                    status_line(options, label, "${label}通过 · ${elapsed}ms", "32")
+                } else {
+                    status_line(options, label, "${label}失败 · ${elapsed}ms，等待下一次修改。", "31")
+                }
             } else if !(status is .Code(0)) || std.sys.which(output, .BinaryOnly).is_none() {
-                log("build failed (${describe(status)}). Waiting for changes.")
+                if options.plain { log("build failed (${describe(status)}). Waiting for changes.") }
+                else { status_line(options, "构建失败", "${elapsed}ms，等待下一次修改。", "31") }
                 if app.is_some() { log("Previous application is still running.") }
                 else if !current.is_empty() { restore = true }
                 std.sys.Fs.remove(output) ?? ()
@@ -81,7 +104,8 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
                 log("Discarding outdated build.")
                 std.sys.Fs.remove(output) ?? ()
             } else {
-                log("built $output")
+                if !options.plain { status_line(options, "构建完成", "${elapsed}ms", "32") }
+                if options.plain || options.verbose { log("built $output") }
                 if !previous.is_empty() {
                     std.sys.Fs.remove(previous) ?? ()
                     previous = ""
@@ -102,10 +126,11 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
                 std.sys.Fs.remove(output) ?? ()
                 continue
             }
-            if start_app(mut app, output, options.args) {
+            if start_app(mut app, output, options) {
                 previous = current.clone()
                 current = output.clone()
                 let launched = std.sys.Clock.now()
+                guard.finished = launched
                 startup_deadline = launched + STARTUP_NS
                 if options.verbose {
                     log("进程切换 ${(launched - switching_at) / 1000000}ms，触发至启动 ${(launched - triggered) / 1000000}ms")
@@ -119,13 +144,19 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
         if restore && app.is_none() && !current.is_empty() {
             if std.sys.Signals.try_recv(signals)?.is_some() { break }
             log("Restarting previous build $current")
-            if !start_app(mut app, current, options.args) {
+            if !start_app(mut app, current, options) {
                 std.sys.Fs.remove(current) ?? ()
                 current = ""
             }
         }
         if job.is_none() && ready(state, std.sys.Clock.now()) {
             if std.sys.Signals.try_recv(signals)?.is_some() { break }
+            if options.loop_guard && generation > 0 && throttle(mut guard, state.changed) {
+                status_line(options, "警告", "检测到连续自动重载，已延迟 5 秒。请检查应用是否写入监听目录。", "33")
+                state.cooldown = std.sys.Clock.now().saturating_add(5000000000)
+                continue
+            }
+            state.cooldown = 0
             state.pending = false
             generation += 1
             let preparing = std.sys.Clock.now()
@@ -153,7 +184,10 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
                 log("触发等待 ${(preparing - triggered) / 1000000}ms，快照 ${(started - preparing) / 1000000}ms")
             }
             let child = launch(command(options, output))?
-            log("$task ${child.pid()}")
+            if options.plain { log("$task ${child.pid()}") }
+            else {
+                status_line(options, label, "第 $generation 次 · PID ${child.pid()}", "36")
+            }
             store_child(mut job, move child)
         }
     }
@@ -163,7 +197,7 @@ priv fn watch_project(options: Options, root: str, dir: str, signals: std.sys.Si
 }
 
 priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.sys.Signals, std.sys.Env, std.os.Libc, Groups } fails { std.sys.IoError } {
-    if !std.sys.Fs.exists("package.blood")? && ((options.entry.is_empty() && !options.testing) || !std.sys.Fs.exists("workspace.blood")?) {
+    if !std.sys.Fs.exists("package.blood")? && ((options.entry.is_empty() && !options.testing && !options.checking && !options.doctor) || !std.sys.Fs.exists("workspace.blood")?) {
         log("Run reblood in a Blood package directory, or use --entry at the workspace root.")
         return 2
     }
@@ -171,6 +205,7 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
         log("Cannot find blood. Add the official Blood CLI to PATH.")
         return 1
     }
+    if options.doctor && !diagnose(options)? { return 1 }
     let signals = std.sys.Signals.open([.Int, .Term])?
     defer std.sys.Signals.close(move signals) ?? ()
     let root = project_path(std.sys.Fs.resolve(".")?)
@@ -192,7 +227,13 @@ priv fn run(options: Options) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.P
         log("Cannot watch $root. Check directory permissions.")
         return 1
     }
-    log("Watching $root. Press Ctrl-C to stop.")
+    if options.doctor {
+        if w.watch_errors() > 0 || w.count() == 0 { log("文件监听覆盖不完整，请检查权限和文件描述符限制。"); return 1 }
+        status_line(options, "通过", "配置有效，临时目录可写，文件监听已连接。", "32")
+        return 0
+    }
+    if options.plain { log("Watching $root. Press Ctrl-C to stop.") }
+    else { status_line(options, "监听", "$root  ·  Ctrl-C 停止", "36") }
     watch_project(options, root, tmp.path(), signals, mut w)?
 }
 

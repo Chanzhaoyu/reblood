@@ -33,7 +33,7 @@ priv fn candidate(rel: str, options: Options) -> bool {
         }
         return false
     }
-    options.testing || !(rel.ends_with("_tests.blood") || rel.ends_with("_spec.blood") || rel == "tests.blood" || rel.ends_with("/tests.blood"))
+    options.testing || options.checking || !(rel.ends_with("_tests.blood") || rel.ends_with("_spec.blood") || rel == "tests.blood" || rel.ends_with("/tests.blood"))
 }
 
 priv fn read_rules(root: str, base: str) -> str needs { std.sys.Fs } {

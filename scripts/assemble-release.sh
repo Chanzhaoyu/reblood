@@ -5,7 +5,7 @@ die() { echo "assemble: $*" >&2; exit 1; }
 [[ $# == 1 ]] || die 'Usage: bash scripts/assemble-release.sh STAGING_DIR'
 cd "$(dirname "$0")/.."
 source scripts/sha256.sh
-version=$(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood)
+version=$(python3 scripts/versions.py --field version)
 dir=$1
 [[ $dir == /* ]] || dir="$PWD/$dir"
 [[ -d $dir ]] || die 'Missing staging directory'

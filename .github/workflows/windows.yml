@@ -20,7 +20,9 @@ jobs:
           Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
           $zip = "$env:RUNNER_TEMP\blood.zip"
-          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-windows-x86_64.zip -OutFile $zip
+          $pin = python scripts/versions.py --field toolchain
+          if ($LASTEXITCODE -ne 0) { throw 'Invalid Blood version' }
+          Invoke-WebRequest "https://github.com/anomalyco/blood/releases/download/v$pin/blood-$pin-windows-x86_64.zip" -OutFile $zip
           if ((Get-FileHash $zip).Hash -ne 'cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec') { throw 'Blood checksum mismatch' }
           Expand-Archive $zip "$env:RUNNER_TEMP\blood"
           $env:PATH = "$env:RUNNER_TEMP\blood\bin;$env:ProgramFiles\LLVM\bin;$env:PATH"

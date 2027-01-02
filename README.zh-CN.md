@@ -37,7 +37,7 @@ Invoke-WebRequest https://github.com/Chanzhaoyu/reblood/releases/latest/download
 
 [Homebrew](#homebrew) · [用户级安装](#用户级安装) · [从源码安装](#从源码安装)
 
-看到 `Watching` 后，ReBlood 会自动构建并启动应用。改一行输出并保存，终端会再次显示 `build` 和 `started`。如果是 Web 服务，刷新浏览器查看结果。按 Ctrl-C 停止。
+看到监听提示后，ReBlood 会自动构建并启动应用。改一行输出并保存，终端会再次显示构建和启动状态。如果是 Web 服务，刷新浏览器查看结果。按 Ctrl-C 停止。
 
 ![编译出错时 HTTP 服务仍可访问，修复后自动重载。](docs/assets/demo.gif)
 
@@ -47,12 +47,17 @@ Windows 将命令中的 `./bin/reblood` 换成 `.\reblood.exe`。如果已装到
 
 | 任务 | 命令 |
 | --- | --- |
+| 检查项目、工具链和文件监听 | `./bin/reblood doctor` |
+| 保存时只检查代码，不启动应用 | `./bin/reblood --check` |
+| 限制单次构建时间为 60 秒 | `./bin/reblood --timeout 60s` |
 | 保存后运行测试 | `./bin/reblood --test` |
 | 项目未声明入口时指定主函数 | `./bin/reblood --entry demo.main` |
 | 把参数传给应用 | `./bin/reblood -- --port 8080` |
 | 同时监听 HTML 和 CSS | `./bin/reblood --include-ext html --include-ext css` |
 | 查看触发文件和构建耗时 | `./bin/reblood --verbose` |
 | 查看全部选项 | `./bin/reblood --help` |
+
+终端显示任务状态和耗时。检测到连续自动重载时会暂停 5 秒，保留待处理的修改。[超时与循环保护配置](docs/usage.md)
 
 连续保存时，ReBlood 会丢弃过期的构建结果。新程序无法启动或在 500 毫秒内异常退出时，ReBlood 会用原参数尝试重启上一版一次。
 

@@ -15,9 +15,11 @@ priv fn default_config() -> str {
     let o = Options {}
     let out = "tmp_dir = ${toml.format_toml_string(o.tmp_dir)}\n"
     out.push("\n[build]\n")
+    out.push("timeout = \"${o.timeout / 1000000}ms\"\n")
     out.push("entry = ${toml.format_toml_string(o.entry)}\n")
     out.push("args = ${toml_list(o.args)}\n")
     out.push("\n[watch]\n")
+    out.push("loop_guard = ${o.loop_guard}\n")
     out.push("delay = \"${o.delay / 1000000}ms\"\n")
     out.push("exclude_dir = ${toml_list(o.dirs)}\n")
     out.push("include_ext = ${toml_list(o.extensions)}\n")
@@ -29,7 +31,7 @@ priv fn default_config() -> str {
 }
 
 priv fn section(key: str) -> str {
-    if key == "entry" || key == "args" { return "build" }
+    if key == "entry" || key == "args" || key == "timeout" { return "build" }
     if key == "verbose" || key == "no_color" { return "log" }
     if key == "tmp_dir" { return "" }
     "watch"
@@ -53,14 +55,19 @@ priv fn safe_path(path: str) -> bool {
 
 priv fn apply_setting(mut o: Options, key: str, value: toml.Value) -> bool {
     if value is .Str { v } {
-        if key == "entry" && !v.starts_with("-") { if o.entry.is_empty() && !o.testing { o.entry = v.clone() } }
+        if key == "entry" && !v.starts_with("-") { if o.entry.is_empty() && !o.testing && !o.checking { o.entry = v.clone() } }
         else if key == "tmp_dir" && safe_path(v) { if !o.tmp_set { o.tmp_dir = v.clone() } }
+        else if key == "timeout" {
+            let .Some(ns) = duration(v) else { return false }
+            if !o.timeout_set { o.timeout = ns }
+        }
         else if key == "delay" {
             let .Some(ns) = duration(v) else { return false }
             if !o.delay_set { o.delay = ns }
         } else { return false }
     } else if value is .Bool { v } {
         if key == "verbose" { o.verbose = o.verbose || v }
+        else if key == "loop_guard" { o.loop_guard = v }
         else if key == "no_color" { o.plain = o.plain || v }
         else { return false }
     } else if value is .Array { items } {
@@ -69,7 +76,7 @@ priv fn apply_setting(mut o: Options, key: str, value: toml.Value) -> bool {
         for item in items {
             let .Str { v } = item else { return false }
             if key == "args" {
-                if !o.args_set && !o.testing { o.args.push(v.clone()) }
+                if !o.args_set && !o.testing && !o.checking { o.args.push(v.clone()) }
             } else if key == "ignore" {
                 if !valid_glob(v) { return false }
                 o.ignores.push(v.clone())

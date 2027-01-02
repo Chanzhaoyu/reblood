@@ -8,6 +8,7 @@ priv struct Schedule {
     pending: bool = true,
     due: u64 = 0,
     max_due: u64 = 0,
+    cooldown: u64 = 0,
     delay: u64 = DEFAULT_DELAY_NS,
     changed: u64 = 0,
     switching: bool = false,
@@ -26,7 +27,7 @@ priv fn update(mut state: Schedule, now: u64) {
 }
 
 priv fn ready(state: Schedule, now: u64) -> bool {
-    !state.switching && state.pending && now >= state.due
+    !state.switching && state.pending && now >= state.due && now >= state.cooldown
 }
 
 priv fn wait_for_events(state: Schedule, busy: bool, monitoring: bool, now: u64) -> u64 {
@@ -34,8 +35,9 @@ priv fn wait_for_events(state: Schedule, busy: bool, monitoring: bool, now: u64)
     if busy { return 10 }
     let limit: u64 = if monitoring { 10 } else { 100 }
     if !state.pending { return limit }
-    if now >= state.due { return 0 }
-    std.num.min(limit, (state.due - now - 1) / 1000000 + 1)
+    let due = if state.cooldown > state.due { state.cooldown } else { state.due }
+    if now >= due { return 0 }
+    std.num.min(limit, (due - now - 1) / 1000000 + 1)
 }
 
 priv fn lock_text() -> str needs { std.sys.Fs } {
@@ -76,4 +78,22 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
         if options.verbose { log("Change: $rel") }
         update(mut state, std.sys.Clock.now())
     }
+}
+
+// Count consecutive jobs triggered during work or just after launch, never raw events.
+@derive(Copy)
+priv struct LoopGuard {
+    finished: u64 = 0,
+    streak: u64 = 0,
+}
+
+priv fn throttle(mut guard: LoopGuard, changed: u64) -> bool {
+    if changed > guard.finished.saturating_add(200000000) {
+        guard.streak = 0
+        return false
+    }
+    guard.streak += 1
+    if guard.streak < 10 { return false }
+    guard.streak = 0
+    true
 }
