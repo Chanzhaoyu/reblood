@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## [0.1.9](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.9)
 
+- Upgrade the pinned Blood toolchain and first-party dependencies from 0.0.28 to 0.0.30. ARM64 builds on macOS and Linux now require Clang 18+ or Apple Clang 17+.
 - Publish a standalone `reblood.exe` alongside the Windows archive and include its SHA-256 checksum.
 
 ## [0.1.8](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.8)

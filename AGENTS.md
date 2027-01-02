@@ -6,7 +6,7 @@ Run `blood check` and `blood test` after edits (both auto-sync disk).
 
 ## 项目约定
 
-ReBlood 监听 Blood 项目的文件变化，调用官方工具链重新构建并重启应用，或重新运行测试。使用 `package.blood` 指定的 Blood 版本和 Clang 16 及以上版本，在仓库根目录执行命令。
+ReBlood 监听 Blood 项目的文件变化，调用官方工具链重新构建并重启应用，或重新运行测试。使用 `package.blood` 指定的 Blood 版本，在仓库根目录执行命令。非 Windows 的 ARM64 目标需要 Clang 18+ 或 Apple Clang 17+，其他目标需要 Clang 16+。
 
 - `options.blood` 和 `config.blood` 处理命令行参数与 TOML 配置。`filter.blood` 和 `schedule.blood` 负责路径过滤与事件调度。
 - `main.blood` 协调构建和应用切换，`process.blood` 管理子进程。构建失败时保持原应用运行，丢弃已经过时的构建结果。

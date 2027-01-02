@@ -14,7 +14,7 @@ out=${2%/}
 [[ ! -e $out && ! -L $out ]] || die 'Choose a new output directory'
 cd "$(dirname "$0")/.."
 [[ $(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood) == "$version" ]] || die 'Tag differs from package.blood'
-blood --version | grep -F 'blood 0.0.28 '
+blood --version | grep -F 'blood 0.0.30 '
 zig=$(command -v zig) || die 'Run scripts/setup-zig.sh first'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

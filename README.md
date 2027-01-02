@@ -85,7 +85,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Build from source
 
-On macOS and Linux, use Blood 0.0.28 and Clang 16 or later.
+Use Blood 0.0.30. ARM64 builds on macOS and Linux require Clang 18+ or Apple Clang 17+. On x86-64, use Clang 16+.
 
 ```sh
 git clone https://github.com/Chanzhaoyu/reblood.git

@@ -85,7 +85,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### 从源码安装
 
-macOS 和 Linux 需要 Blood 0.0.28 和 Clang 16 或更高版本。
+使用 Blood 0.0.30。在 macOS 和 Linux 上，ARM64 构建需要 Clang 18+ 或 Apple Clang 17+，x86-64 构建需要 Clang 16+。
 
 ```sh
 git clone https://github.com/Chanzhaoyu/reblood.git

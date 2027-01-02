@@ -19,7 +19,7 @@ out=${2%/}
 [[ ! -e $out && ! -L $out ]] || die 'Choose a new output directory'
 cd "$(dirname "$0")/.."
 [[ $(awk -F'"' '/^[[:space:]]*version:/ { print $2 }' package.blood) == "$version" ]] || die 'Tag differs from package.blood'
-blood --version | grep -F 'blood 0.0.28 '
+blood --version | grep -F 'blood 0.0.30 '
 if [[ $(uname -s) == Darwin ]]; then
   export MACOSX_DEPLOYMENT_TARGET=15.0
 fi

@@ -49,7 +49,8 @@ The application inherits the working directory, environment, stdout, and stderr.
 | Symptom | What to check |
 | --- | --- |
 | Missing CLI or build tools | Check PATH and the target's toolchain pin. Try `blood build --dev` in the package directory. |
-| Missing or ambiguous entry | Enter a workspace member or pass `--entry` at the workspace root. Blood 0.0.28 needs a manifest entry or an explicit name, even for one main function. |
+| Blood reports an older checkout pin | Blood 0.0.30 no longer selects older pinned versions automatically. Upgrade the target project or, for a trusted checkout, explicitly select its pinned version. For example, run `BLOOD_TOOLCHAIN=0.0.28 reblood` on macOS or Linux for a project pinned to 0.0.28. |
+| Missing or ambiguous entry | Enter a workspace member or pass `--entry` at the workspace root. Blood 0.0.30 needs a manifest entry or an explicit name, even for one main function. |
 | No restart after a save | Use `--verbose`. Check the watch root, ignore rules, and test filename. Check directory permissions and file descriptor limits if coverage is lost. |
 | Build succeeded but HTTP is unavailable | Check the application's exit status and port. ReBlood leaves unrelated processes alone. After resolving a conflict, save again. |
 | Group exit could not be confirmed | Inspect the logged group ID and its workers. ReBlood stops the handoff to avoid starting a second copy. |

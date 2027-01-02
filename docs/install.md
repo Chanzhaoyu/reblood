@@ -4,7 +4,7 @@ Release binaries support macOS 15+ on Apple Silicon, Linux on arm64 or x86_64 an
 
 ## Windows
 
-Native Windows 10/11 x86-64 support is experimental. Install [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) on PATH and follow the [Windows toolchain guide](https://github.com/anomalyco/blood/blob/v0.0.28/docs/windows-bootstrap.md) for LLVM, Visual Studio C++ Build Tools and the Windows SDK. [Download reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe) into your project and run `.\reblood.exe` from PowerShell.
+Native Windows 10/11 x86-64 support is experimental. Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) on PATH and follow the [Windows toolchain guide](https://github.com/anomalyco/blood/blob/v0.0.30/docs/windows-bootstrap.md) for LLVM, Visual Studio C++ Build Tools and the Windows SDK. [Download reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe) into your project and run `.\reblood.exe` from PowerShell.
 
 将 [reblood.exe](https://github.com/Chanzhaoyu/reblood/releases/latest/download/reblood.exe) 下载到 `package.blood` 所在目录，在 PowerShell 运行 `.\reblood.exe`。无需解压或配置 ReBlood 的 `PATH`。
 
@@ -57,10 +57,10 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ## Releases / 发布包
 
-[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.8:
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.9:
 
 ```sh
-archive=reblood-0.1.8-macos-arm64.tar.gz
+archive=reblood-0.1.9-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version
@@ -70,7 +70,7 @@ awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
 
 ## Source / 源码
 
-With Blood 0.0.28 and Clang 16+, run the following from a ReBlood checkout.
+Use Blood 0.0.30 and Clang 16+ for x86-64. For ARM64 on macOS or Linux, use Clang 18+ or Apple Clang 17+. Run the following from a ReBlood checkout.
 
 ```sh
 sh install.sh --source

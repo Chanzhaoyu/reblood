@@ -10,7 +10,7 @@ For reload problems, include the relevant `--verbose` output and the old and new
 
 ## Build locally
 
-Use the official Blood toolchain pinned in [package.blood](package.blood) and Clang 16 or newer. Keep [package.lock](package.lock) with the manifest. The build uses the official watch, walk and toml packages. A first build may need network access.
+Use the official Blood toolchain pinned in [package.blood](package.blood) and Clang 16 or newer. For non-Windows ARM64 targets, use Clang 18+ or Apple Clang 17+. Keep [package.lock](package.lock) with the manifest. The build uses the official watch, walk and toml packages. A first build may need network access.
 
 Run commands from the ReBlood source root. Keep application changes in temporary projects.
 

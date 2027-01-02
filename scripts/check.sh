@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-blood --version | grep -F 'blood 0.0.28 '
+blood --version | grep -F 'blood 0.0.30 '
 clang --version
 blood pkg fetch
 blood --frozen check
