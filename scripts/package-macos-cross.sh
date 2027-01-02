@@ -24,7 +24,14 @@ if [[ ${1:-} == --version ]]; then
   exec "$REBLOOD_ZIG" cc --version
 fi
 args=()
-for arg in "$@"; do
+while (( $# )); do
+  # Zig 0.17.1 cannot apply Blood's optional Mach-O symbol ordering.
+  if [[ $1 == -Xlinker && ${2:-} == -order_file && ${3:-} == -Xlinker && -n ${4:-} ]]; then
+    shift 4
+    continue
+  fi
+  arg=$1
+  shift
   case "$arg" in
     --|--target=*) ;;
     -mcpu=apple-*)
