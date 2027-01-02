@@ -98,6 +98,12 @@ test "update accepts stable versions only and never downgrades" {
     assert newer("1.2", "1.0.0").is_none()
     assert newer("1.2.3-beta", "1.0.0").is_none()
     assert newer("1.02.3", "1.0.0").is_none()
+    let .Some(check) = parse(["update", "--check"]) else { assert false; return }
+    assert check.updating && check.check_update
+    let .Some(install) = parse(["update"]) else { assert false; return }
+    assert install.updating && !install.check_update
+    assert parse(["update", "--check", "--check"]).is_none()
+    assert parse(["--check"]).is_none()
     assert parse(["update", "--test"]).is_none()
     assert parse(["update", "--", "arg"]).is_none()
 }

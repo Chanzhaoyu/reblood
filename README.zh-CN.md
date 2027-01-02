@@ -110,6 +110,8 @@ include_ext = ["html", "css", "js"]
 
 ## 更新与卸载
 
+在 macOS 和 Linux 上，用 `reblood update --check` 查看当前版本和最新版本，不执行安装。项目内安装用 `./bin/reblood update --check`。Homebrew 升级只刷新 `chanzhaoyu/tap`。
+
 先按 Ctrl-C 停止监听。卸载会保留项目文件和 `.reblood.toml`。
 
 | 安装方式 | 更新 | 卸载 |

@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.1.9"
+priv const VERSION: str = "0.1.10"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -214,7 +214,7 @@ pub fn main() -> u8 {
             }
         }
         if options.updating {
-            return try { update_binary()? } catch {
+            return try { update_binary(options.check_update)? } catch {
                 e => { log("Update failed: ${e.path}: ${e.kind.message()}"); 1 },
             }
         }

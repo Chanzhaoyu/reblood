@@ -57,10 +57,10 @@ curl -fsSL https://github.com/Chanzhaoyu/reblood/releases/latest/download/instal
 
 ## Releases / 发布包
 
-[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.9:
+[Download](https://github.com/Chanzhaoyu/reblood/releases/latest) the archive for your platform and `SHA256SUMS.txt`. Verify before extracting. For example, on an Apple Silicon Mac with v0.1.10:
 
 ```sh
-archive=reblood-0.1.9-macos-arm64.tar.gz
+archive=reblood-0.1.10-macos-arm64.tar.gz
 awk -v f="$archive" '$2 == f' SHA256SUMS.txt | shasum -a 256 -c - &&
   tar -xzf "$archive" reblood &&
   ./reblood --version
@@ -81,7 +81,11 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Update / 更新
 
-`reblood update` updates the executable you run. For Homebrew installs, it checks the installation prefix, runs `brew update`, then runs `brew upgrade`. For standalone installs it verifies the archive checksum and executable version before replacing the file. It never downgrades.
+On macOS and Linux, `reblood update --check` reads the latest GitHub release checksum list and prints both versions. It exits with 0 after a successful check, including when an upgrade is available. It leaves Homebrew, binaries and project files untouched.
+
+`reblood update` upgrades the executable you run. For standalone installs it verifies the archive checksum and executable version before replacing the file. For Homebrew installs it checks the prefix, fast-forwards only `chanzhaoyu/tap` with Git, disables automatic Homebrew refresh for the upgrade and verifies the installed version.
+
+在 macOS 和 Linux 上，运行 `reblood update --check` 仅检查版本。项目内安装用 `./bin/reblood update --check`。如果 Tap 不在 `main` 分支、有本地改动或无法快进，升级会停止。请先检查 `brew --repository chanzhaoyu/tap` 输出的目录，保留需要的改动后重试。
 
 项目安装用 `./bin/reblood update`。独立安装需对程序所在目录有写权限。要保留源码改动，请更新源码后重新编译。
 

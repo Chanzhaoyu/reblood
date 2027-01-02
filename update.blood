@@ -37,15 +37,40 @@ priv fn download(url: str, path: str) needs { std.sys.Process } fails { std.sys.
     let _ = execute(["curl", "-q", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--max-time", "110", "-o", path.clone(), url.clone()])?
 }
 
-priv fn update_binary() -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+priv fn upgrade_brew(kind: str, latest: str) -> u8 needs { std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let tap = execute(["brew", "--repository", "chanzhaoyu/tap"])?
+    if !tap.ends_with("/chanzhaoyu/homebrew-tap") ||
+        execute(["git", "-C", tap.clone(), "rev-parse", "--show-toplevel"])? != tap ||
+        execute(["git", "-C", tap.clone(), "branch", "--show-current"])? != "main" ||
+        !execute(["git", "-C", tap.clone(), "status", "--porcelain"])?.is_empty() {
+        log("请确认 chanzhaoyu/tap 位于 main 分支且没有本地改动。")
+        return 1
+    }
+    let _ = execute(["git", "-C", tap.clone(), "fetch", "--no-tags", "origin", "main"])?
+    let tip = execute(["git", "-C", tap.clone(), "rev-parse", "FETCH_HEAD"])?
+    if execute(["git", "-C", tap.clone(), "rev-list", "--count", "$tip..HEAD"])? != "0" {
+        log("chanzhaoyu/tap 有本地提交，已停止更新。")
+        return 1
+    }
+    let _ = execute(["git", "-C", tap.clone(), "merge", "--ff-only", tip])?
+    let cmd = std.sys.argv_command(["env", "HOMEBREW_NO_AUTO_UPDATE=1", "brew", "upgrade", kind.clone(), "chanzhaoyu/tap/reblood"])
+    cmd.stdout = .Inherit
+    cmd.stderr = .Inherit
+    if !(std.sys.Process.run_status(cmd)?.status is .Code(0)) { return 1 }
+    let installed = execute(["brew", "list", "--versions", kind.clone(), "reblood"])?
+    if !installed.starts_with("reblood ") || !("$installed ").contains(" $latest ") {
+        log("Homebrew 安装版本与发布版本 $latest 不符，请检查 Tap 后重试。")
+        return 1
+    }
+    log("ReBlood 已更新到 $latest")
+    0
+}
+
+priv fn update_binary(check_only: bool) -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
     let target = std.sys.Fs.resolve(std.sys.Process.self_path()?)?
-    if brew_kind(target) is .Some(kind) {
+    let managed = brew_kind(target)
+    if !check_only && managed is .Some(kind) {
         if !brew_matches(target, kind)? { return 1 }
-        let update_cmd = std.sys.argv_command(["brew", "update"])
-        update_cmd.stdout = .Inherit
-        update_cmd.stderr = .Inherit
-        if !(std.sys.Process.run_status(update_cmd)?.status is .Code(0)) { return 1 }
-        return run_brew("upgrade", kind)?
     }
     let original = std.sys.Fs.stat(target)?
     if !(original.kind is .File) { fail std.sys.io(.Invalid, target) }
@@ -73,7 +98,14 @@ priv fn update_binary() -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio
         latest = fields[1][0..fields[1].len() - suffix.len()].clone()
     }
     let .Some(upgrade) = newer(latest, VERSION) else { log("No valid release found for $host"); return 1 }
+    if check_only {
+        std.sys.Stdio.write_out("当前版本 $VERSION\n最新版本 $latest\n")?
+        if upgrade { std.sys.Stdio.write_out("发现新版本，运行 reblood update 进行升级。\n")? }
+        else { std.sys.Stdio.write_out("无需更新。\n")? }
+        return 0
+    }
     if !upgrade { log("Already up to date ($VERSION)"); return 0 }
+    if managed is .Some(kind) { return upgrade_brew(kind, latest)? }
     let .Ok(parent) = try std.path.parent(target) else { return 1 }
     let tmp = std.r#test.TempDir.new_in(parent, "reblood-update")?
     defer tmp.close() ?? ()

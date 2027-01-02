@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.10](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.10)
+
+- Add `reblood update --check` on macOS and Linux to compare the installed version with the latest release without changing the installation.
+- Refresh only `chanzhaoyu/tap` during Homebrew upgrades, preserve local changes and verify the installed version.
+
 ## [0.1.9](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.1.9)
 
 - Upgrade the pinned Blood toolchain and first-party dependencies from 0.0.28 to 0.0.30. ARM64 builds on macOS and Linux now require Clang 18+ or Apple Clang 17+.

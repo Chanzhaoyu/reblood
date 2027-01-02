@@ -92,6 +92,7 @@ while (( $# )); do
     shift
 done
 [[ -n $url ]] || exit 2
+if [[ $url == *.tar.gz && -n ${CHECK_ONLY:-} ]]; then exit 1; fi
 if [[ $url == *.tar.gz && -n ${REPLACE_TARGET:-} ]]; then
     target="$(dirname "$0")/../安装 目录/reblood"
     mv "$target" "$target.old"
@@ -133,10 +134,27 @@ printf 'y\n' | "$installed" uninstall
 echo 'PASS: fresh install, cancellation, confirmation and project cleanup'
 mkdir -p "$dest"
 cp "$tmp/old/reblood" "$tool"
+CHECK_ONLY=1 "$tool" update --check >"$tmp/check"
+grep -Fx "当前版本 0.0.0" "$tmp/check"
+grep -Fx "最新版本 $version" "$tmp/check"
+cmp "$tool" "$tmp/old/reblood"
 # A package manager owns these files. Updates must go through it.
+export TEST_TAP="$(cd "$tmp" && pwd -P)/chanzhaoyu/homebrew-tap"
+git init -q -b main "$tmp/upstream"
+git -C "$tmp/upstream" -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm initial --allow-empty
+git clone -q "$tmp/upstream" "$TEST_TAP"
+git -C "$tmp/upstream" -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm release --allow-empty
 cat >"$tmp/download/brew" <<'SH'
 #!/bin/sh
 if [ "$1" = --prefix ]; then echo "$TEST_PREFIX"; exit 0; fi
+case "$1" in
+    --repository) [ "$2" = chanzhaoyu/tap ] || exit 1; echo "$TEST_TAP"; exit 0 ;;
+    update) exit 1 ;;
+    upgrade) [ "$HOMEBREW_NO_AUTO_UPDATE" = 1 ] || exit 1 ;;
+    list) echo "reblood 0.0.0 ${INSTALLED_VERSION:-$FIXTURE_VERSION}"; exit 0 ;;
+    uninstall) ;;
+    *) exit 1 ;;
+esac
 printf '%s\n' "$*" >"$BREW_LOG"
 exit "${BREW_STATUS:-0}"
 SH
@@ -148,17 +166,30 @@ for kind in Cellar Caskroom; do
     : >"$tmp/brew.log"
     if TEST_PREFIX="$tmp/other" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
     [[ ! -s $tmp/brew.log ]]
+    "$managed/reblood" update --check | grep -Fx "最新版本 $version"
+    touch "$TEST_TAP/local"
+    if TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
+    [[ ! -s $tmp/brew.log && -f $TEST_TAP/local ]]
+    unlink "$TEST_TAP/local"
     TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update
+    [[ $(git -C "$TEST_TAP" rev-parse HEAD) == $(git -C "$tmp/upstream" rev-parse HEAD) ]]
+    if INSTALLED_VERSION=0.0.0 TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
+    if BREW_STATUS=1 TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
     flag=--formula
     if [[ $kind == Caskroom ]]; then flag=--cask; fi
-    grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
+    grep -Fx "upgrade $flag chanzhaoyu/tap/reblood" "$tmp/brew.log"
     if TEST_PREFIX="$tmp/other" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y; then exit 1; fi
-    grep -Fx "upgrade $flag reblood" "$tmp/brew.log"
+    grep -Fx "upgrade $flag chanzhaoyu/tap/reblood" "$tmp/brew.log"
     TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y
     grep -Fx "uninstall $flag reblood" "$tmp/brew.log"
     if BREW_STATUS=1 TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" uninstall -y; then exit 1; fi
     cmp "$managed/reblood" "$tmp/old/reblood"
 done
+git -C "$TEST_TAP" -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm local --allow-empty
+: >"$tmp/brew.log"
+if TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
+[[ ! -s $tmp/brew.log ]]
+echo 'PASS: read-only checks, targeted tap refresh, local changes and upgrade verification'
 if REPLACE_TARGET=1 "$tool" update >"$tmp/log" 2>&1; then exit 1; fi
 grep -F 'Binary changed on disk' "$tmp/log"
 grep -Fx replacement "$tool"
@@ -168,6 +199,7 @@ ln -s "$tool" "$tmp/link"
 "$tmp/link" update
 [[ -L "$tmp/link" && $("$tmp/link" --version) == "reblood $version" ]]
 "$tool" update
+"$tool" update --check | grep -Fx '无需更新。'
 cp "$tmp/old/reblood" "$tool"
 touch "$tmp/www/truncate"
 reject 'curl: (18)' "${installer[@]}"

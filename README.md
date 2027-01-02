@@ -110,6 +110,8 @@ Restart ReBlood after changing the config. [All settings and watch rules](docs/u
 
 ## Update and uninstall
 
+On macOS and Linux, run `reblood update --check` to compare versions without installing anything. For a project install, use `./bin/reblood update --check`. Homebrew upgrades refresh only `chanzhaoyu/tap`.
+
 Press Ctrl-C to stop the watcher first. Uninstalling preserves your project files and `.reblood.toml`.
 
 | Installation | Update | Uninstall |
