@@ -1,6 +1,6 @@
 namespace reblood
 
-priv const VERSION: str = "0.3.0"
+priv const VERSION: str = "0.3.1"
 
 priv fn log(s: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(s)
@@ -23,7 +23,7 @@ priv fn set_title(options: Options, state: str) needs { std.sys.Stdio } {
 }
 
 priv fn poll_restart_input(mut buf: Vec<u8>) -> bool needs { std.os.Libc } {
-    if std.os.windows() { return false }
+    if std.os.target() is .Windows { return false }
     let fds = std.os.PollBatch { items: [std.os.PollFd { fd: 0, events: std.os.POLLIN, revents: 0 }; 16] }
     let ready = std.os.Libc.poll(mut fds, std.ffi.CNfds.from_u64(1), 0) ?? return false
     if ready <= 0 || (fds.items[0].revents & std.os.POLLIN) == 0 { return false }
@@ -183,7 +183,7 @@ priv fn handle_switch(
     false
 }
 
-priv fn prepare_output(dir: str, generation: u64, mut output: str, mut current: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Env } {
+priv fn prepare_output(dir: str, generation: u64, mut output: str, mut current: str) -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     // Keep the output in place for Blood's cache. Preserve the running
     // version separately before any build can replace that output.
     if std.os.windows() {

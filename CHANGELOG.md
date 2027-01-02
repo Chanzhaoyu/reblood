@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.3.1)
+
+- Fix Windows builds by guarding POSIX `Libc.poll` in manual restart input with `std.os.target() is .Windows` so it is pruned on Windows targets.
+
 ## [0.3.0](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.3.0)
 
 - Defer Blood checkout pin conflict probing until a build, check or test fails, removing the extra pre-build subprocess from healthy runs (`reblood doctor` continues to probe upfront).
