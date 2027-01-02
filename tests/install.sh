@@ -135,8 +135,8 @@ echo 'PASS: fresh install, cancellation, confirmation and project cleanup'
 mkdir -p "$dest"
 cp "$tmp/old/reblood" "$tool"
 CHECK_ONLY=1 "$tool" update --check >"$tmp/check"
-grep -Fx "当前版本 0.0.0" "$tmp/check"
-grep -Fx "最新版本 $version" "$tmp/check"
+grep -Fx "Current version: 0.0.0" "$tmp/check"
+grep -Fx "Latest version: $version" "$tmp/check"
 cmp "$tool" "$tmp/old/reblood"
 # A package manager owns these files. Updates must go through it.
 export TEST_TAP="$(cd "$tmp" && pwd -P)/chanzhaoyu/homebrew-tap"
@@ -166,7 +166,7 @@ for kind in Cellar Caskroom; do
     : >"$tmp/brew.log"
     if TEST_PREFIX="$tmp/other" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
     [[ ! -s $tmp/brew.log ]]
-    "$managed/reblood" update --check | grep -Fx "最新版本 $version"
+    "$managed/reblood" update --check | grep -Fx "Latest version: $version"
     touch "$TEST_TAP/local"
     if TEST_PREFIX="$tmp" BREW_LOG="$tmp/brew.log" "$managed/reblood" update; then exit 1; fi
     [[ ! -s $tmp/brew.log && -f $TEST_TAP/local ]]
@@ -199,7 +199,7 @@ ln -s "$tool" "$tmp/link"
 "$tmp/link" update
 [[ -L "$tmp/link" && $("$tmp/link" --version) == "reblood $version" ]]
 "$tool" update
-"$tool" update --check | grep -Fx '无需更新。'
+"$tool" update --check | grep -Fx 'Already up to date.'
 cp "$tmp/old/reblood" "$tool"
 touch "$tmp/www/truncate"
 reject 'curl: (18)' "${installer[@]}"

@@ -306,3 +306,11 @@ test "feedback cooldown keeps pending edits without busy polling" {
     assert wait_for_events(state, false, false, 101) == 100
     assert ready(state, 5000000000)
 }
+
+test "toolchain diagnostics accept only explicit outdated pin failures" {
+    let .Some(hint) = pin_conflict("blood: ../workspace.blood pins Blood 0.0.26, which is older than the minimum allowed checkout pin 0.0.30; raise the pin") else { assert false; return }
+    assert hint.contains("../workspace.blood") && hint.contains("0.0.30")
+    assert hint.contains("BLOOD_TOOLCHAIN=0.0.26")
+    assert pin_conflict("blood: toolchain 0.0.99 is not installed").is_none()
+    assert pin_conflict("blood: ./package.blood pins Blood invalid, which is older than the minimum allowed checkout pin 0.0.30; ...").is_none()
+}

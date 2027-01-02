@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.2.1)
+
+- Use English throughout ReBlood's CLI, including status lines, help, diagnostics and updates.
+- Detect rejected Blood checkout pins before starting a build, check or test. Show the pinned version, minimum allowed version and recovery steps, and retry after edits.
+
 ## [0.2.0](https://github.com/Chanzhaoyu/reblood/releases/tag/v0.2.0)
 
 - Add `reblood doctor` to check the project toolchain, configuration, compiler, temporary directory and watcher. Use `--check` to run Blood checks on save.

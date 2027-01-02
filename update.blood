@@ -43,13 +43,13 @@ priv fn upgrade_brew(kind: str, latest: str) -> u8 needs { std.sys.Process, std.
         execute(["git", "-C", tap.clone(), "rev-parse", "--show-toplevel"])? != tap ||
         execute(["git", "-C", tap.clone(), "branch", "--show-current"])? != "main" ||
         !execute(["git", "-C", tap.clone(), "status", "--porcelain"])?.is_empty() {
-        log("请确认 chanzhaoyu/tap 位于 main 分支且没有本地改动。")
+        log("Check that chanzhaoyu/tap is on main with a clean working tree.")
         return 1
     }
     let _ = execute(["git", "-C", tap.clone(), "fetch", "--no-tags", "origin", "main"])?
     let tip = execute(["git", "-C", tap.clone(), "rev-parse", "FETCH_HEAD"])?
     if execute(["git", "-C", tap.clone(), "rev-list", "--count", "$tip..HEAD"])? != "0" {
-        log("chanzhaoyu/tap 有本地提交，已停止更新。")
+        log("Update canceled. chanzhaoyu/tap has local commits.")
         return 1
     }
     let _ = execute(["git", "-C", tap.clone(), "merge", "--ff-only", tip])?
@@ -59,10 +59,10 @@ priv fn upgrade_brew(kind: str, latest: str) -> u8 needs { std.sys.Process, std.
     if !(std.sys.Process.run_status(cmd)?.status is .Code(0)) { return 1 }
     let installed = execute(["brew", "list", "--versions", kind.clone(), "reblood"])?
     if !installed.starts_with("reblood ") || !("$installed ").contains(" $latest ") {
-        log("Homebrew 安装版本与发布版本 $latest 不符，请检查 Tap 后重试。")
+        log("Installed Homebrew version differs from $latest. Check the tap and retry.")
         return 1
     }
-    log("ReBlood 已更新到 $latest")
+    log("Updated ReBlood to $latest")
     0
 }
 
@@ -99,9 +99,9 @@ priv fn update_binary(check_only: bool) -> u8 needs { std.sys.Process, std.sys.F
     }
     let .Some(upgrade) = newer(latest, VERSION) else { log("No valid release found for $host"); return 1 }
     if check_only {
-        std.sys.Stdio.write_out("当前版本 $VERSION\n最新版本 $latest\n")?
-        if upgrade { std.sys.Stdio.write_out("发现新版本，运行 reblood update 进行升级。\n")? }
-        else { std.sys.Stdio.write_out("无需更新。\n")? }
+        std.sys.Stdio.write_out("Current version: $VERSION\nLatest version: $latest\n")?
+        if upgrade { std.sys.Stdio.write_out("Update available. Run reblood update to install it.\n")? }
+        else { std.sys.Stdio.write_out("Already up to date.\n")? }
         return 0
     }
     if !upgrade { log("Already up to date ($VERSION)"); return 0 }

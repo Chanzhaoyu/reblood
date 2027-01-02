@@ -61,6 +61,8 @@ The terminal shows job status and elapsed time. Rapid feedback loops trigger a f
 
 ReBlood discards stale builds when you save several times in a row. If a new build fails to launch or exits with an error within 500 ms, ReBlood tries to restart the previous build once with the same arguments.
 
+ReBlood prints CLI messages in English. If Blood rejects an old toolchain pin, ReBlood shows the required version and waits for edits. Run `reblood doctor` for diagnostics.
+
 ## More ways to install
 
 After installing, run `reblood` from your project root.

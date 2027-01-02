@@ -26,6 +26,8 @@ CLI values override configuration. Repeated `--ignore` and `--include-ext` appen
 
 ## 诊断与检查
 
+ReBlood 的 CLI 提示使用英文。首次运行任务、项目根目录清单变更或监听溢出时，ReBlood 会通过 Blood 的离线命令检查工具链选择。如果 Blood 明确拒绝过旧的版本，ReBlood 会提示固定版本、最低版本与处理办法，并继续监听。修正清单后保存即可重试。使用 `--verbose` 可查看原始诊断。ReBlood 不会自动改写项目或覆盖 `BLOOD_TOOLCHAIN`。
+
 `reblood doctor` 读取项目配置，显示 Blood 命令行版本和显式工具链选择，运行 `blood --frozen --no-color check`。由 Blood 自己解析工作区和版本固定值。冻结检查不会下载编译器或依赖，缺少缓存时请检查版本并运行 `blood pkg fetch`。诊断还会检查 `BLOOD_CC` 或 `clang` 的版本、临时目录可写性和实际监听能力。失败时返回非零状态。诊断不启动应用，无法代替完整的编译和链接测试。
 
 `reblood --check` 首次启动和保存后均执行 `blood check`。可以在包目录或工作区根目录使用，不能同时指定 `--test`、`--entry` 或 `--`。命令行的 `--timeout 0ms` 可以临时取消配置中的超时。终端使用彩色状态标签，重定向、`NO_COLOR` 和 `--no-color` 保留纯文本输出。

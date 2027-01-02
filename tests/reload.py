@@ -46,7 +46,7 @@ def wait_ready(proc, log, port, version, previous):
         for line in log:
             if line.startswith("build took "):
                 build = int(line.split()[2][:-2])
-            if line.startswith("进程切换 "):
+            if line.startswith("Switch "):
                 switch = int(line.split()[1].split("ms")[0])
             if line.startswith("started "):
                 pid = int(line.split()[1])

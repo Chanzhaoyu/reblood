@@ -12,8 +12,9 @@ priv fn clang_supported(banner: str, arm: bool) -> bool {
 priv fn diagnose(options: Options) -> bool needs { std.sys.Process, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
     log("ReBlood $VERSION")
     let blood = execute(["blood", "--version"])?
-    status_line(options, "命令行", blood, "36")
+    status_line(options, "CLI", blood, "36")
     if std.sys.Env.var("BLOOD_TOOLCHAIN") is .Some(value) { log("BLOOD_TOOLCHAIN=$value") }
+    if blocked_pin(options) { return false }
     // Let Blood resolve parent workspaces, checkout pins and explicit overrides.
     // --version alone bypasses dispatch. Frozen check cannot fetch a toolchain.
     let cmd = std.sys.argv_command(["blood", "--frozen", "--no-color", "check"])
@@ -21,20 +22,57 @@ priv fn diagnose(options: Options) -> bool needs { std.sys.Process, std.sys.Stdi
     cmd.stdout = .Inherit
     cmd.timeout_ns = 120000000000
     let checked = std.sys.Process.run_status(cmd)?.status is .Code(0)
-    if checked { status_line(options, "通过", "项目与 Blood 工具链检查通过。", "32") }
-    else { status_line(options, "失败", "请检查工具链版本、依赖缓存和源码。仅对可信项目手动指定 BLOOD_TOOLCHAIN。", "31") }
+    if checked { status_line(options, "OK", "Project and Blood toolchain checks passed.", "32") }
+    else { status_line(options, "Failed", "Check the toolchain, cached dependencies and source diagnostics above.", "31") }
     let cc = std.sys.Env.var("BLOOD_CC") ?? "clang"
     let info = execute([cc.clone(), "--version"]) ?? ""
     if info.is_empty() {
-        status_line(options, "失败", "无法运行 $cc，请检查 PATH 或 BLOOD_CC。", "31")
+        status_line(options, "Failed", "Cannot run $cc. Check PATH or BLOOD_CC.", "31")
         return false
     }
     let banner = info.lines()[0].clone()
     let arm = !std.os.windows() && (info.contains("Target: arm64") || info.contains("Target: aarch64"))
     if !clang_supported(banner, arm) {
-        status_line(options, "失败", "$banner。需要 Clang 16+，非 Windows ARM64 需要 Clang 18+ 或 Apple Clang 17+。", "31")
+        status_line(options, "Failed", "$banner. Use Clang 16+ or, on non-Windows ARM64, Clang 18+ or Apple Clang 17+.", "31")
         return false
     }
-    status_line(options, "编译器", banner, "32")
+    status_line(options, "Compiler", banner, "32")
     checked
+}
+
+// Only intercept Blood's explicit checkout refusal. Other failures belong to
+// the real command, which may be allowed to download a missing toolchain.
+priv fn pin_conflict(message: str) -> Option<str> {
+    for line in message.lines() {
+        if !line.starts_with("blood: ") { continue }
+        let parts = line.split(" pins Blood ")
+        if parts.len() != 2 { continue }
+        let versions = parts[1].split(", which is older than the minimum allowed checkout pin ")
+        if versions.len() != 2 { continue }
+        let pin = versions[0]
+        let minimum = versions[1].split(";")[0].clone()
+        if newer(minimum, pin) != .Some(true) { continue }
+        let source = parts[0][7..parts[0].len()]
+        let hint = if std.os.windows() {
+            "For a trusted checkout, set BLOOD_TOOLCHAIN=$pin before running ReBlood."
+        } else {
+            "For a trusted checkout, prefix your command with BLOOD_TOOLCHAIN=$pin (e.g. BLOOD_TOOLCHAIN=$pin reblood)."
+        }
+        return .Some("$source pins Blood $pin. Automatic selection requires Blood $minimum or later.\nUpdate the project pin. $hint")
+    }
+    .None
+}
+
+priv fn blocked_pin(options: Options) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    // Unlike --version, help for a project command performs checkout dispatch.
+    let cmd = std.sys.argv_command(["blood", "--frozen", "--no-color", "check", "--help"])
+    cmd.stdout = .Capture
+    cmd.stderr = .Capture
+    cmd.timeout_ns = 3000000000
+    let result = std.sys.Process.run_status(cmd) ?? return false
+    if result.status is .Code(0) { return false }
+    let .Some(hint) = pin_conflict(result.stderr) else { return false }
+    status_line(options, "Toolchain conflict", hint, "31")
+    if options.verbose { log(result.stderr.trim()) }
+    true
 }

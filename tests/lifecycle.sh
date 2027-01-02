@@ -84,6 +84,7 @@ mkdir "$tmp/bin"
 cat >"$tmp/bin/blood" <<'SH'
 #!/bin/bash
 set -eu
+if [[ ${!#} == --help ]]; then exit 0; fi
 "$REBLOOD_REAL_BLOOD" "$@"
 out=${!#}
 [[ $out == *"/.reblood.blood-tmp-"*"/app-"* ]]
@@ -107,7 +108,7 @@ builds=$(grep -c "^build [0-9]" "$log")
 collision=${output%/*}/app-backup-$((builds + 1))
 echo keep >"$collision"
 edit blocked
-until_ok grep -q '^无法保存上一版程序' "$log"
+until_ok grep -q '^Cannot save the previous executable' "$log"
 [[ $(cat "$collision") == keep && $(http) == "A $first" ]]
 rm "$collision"
 # A compiler error must not consume the snapshot needed by the next failed launch.
@@ -129,8 +130,8 @@ until_ok ready B
 single_binary() { [[ $(find tmp -name 'app-*' -type f | wc -l | tr -d ' ') == 1 ]]; }
 until_ok single_binary
 [[ $(grep '^built ' "$log" | sort -u | wc -l) -eq 1 ]]
-grep -Eq '^触发等待 [0-9]+ms，快照 [0-9]+ms' "$log"
-grep -Eq '^进程切换 [0-9]+ms，触发至启动 [0-9]+ms' "$log"
+grep -Eq '^Trigger delay [0-9]+ms, snapshot [0-9]+ms' "$log"
+grep -Eq '^Switch [0-9]+ms, trigger to launch [0-9]+ms' "$log"
 echo success >mode
 edit once
 until_ok grep -q '^Application exited: code 0' "$log"

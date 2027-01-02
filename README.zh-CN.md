@@ -61,6 +61,8 @@ Windows 将命令中的 `./bin/reblood` 换成 `.\reblood.exe`。如果已装到
 
 连续保存时，ReBlood 会丢弃过期的构建结果。新程序无法启动或在 500 毫秒内异常退出时，ReBlood 会用原参数尝试重启上一版一次。
 
+ReBlood 的命令行提示统一使用英文。如果 Blood 拒绝自动选择旧版工具链，ReBlood 会显示最低版本要求并等待修改。可运行 `reblood doctor` 诊断。
+
 ## 其他安装方式
 
 以下方式安装后，在项目根目录运行 `reblood` 即可。

@@ -88,6 +88,7 @@ export REBLOOD_BARRIER=$tmp
 cat >"$tmp/bin/blood" <<'SH'
 #!/bin/bash
 set -eu
+if [[ ${!#} == --help ]]; then exit 0; fi
 if [[ -e "$REBLOOD_BARRIER/block" ]]; then
     mv "$REBLOOD_BARRIER/block" "$REBLOOD_BARRIER/consumed"
     "$REBLOOD_REAL_BLOOD" "$@"
@@ -119,6 +120,7 @@ echo 'PASS: busy changes coalesced, stale output discarded'
 cat >"$tmp/bin/blood" <<'SH'
 #!/bin/bash
 set -eu
+if [[ ${!#} == --help ]]; then exit 0; fi
 "$REBLOOD_REAL_BLOOD" "$@"
 if [[ -f "$REBLOOD_BARRIER/corrupt" ]]; then
     out=${!#}

@@ -6,6 +6,7 @@ priv const MAX_DEBOUNCE_NS: u64 = 2000000000
 @derive(Copy)
 priv struct Schedule {
     pending: bool = true,
+    probe_pin: bool = true,
     due: u64 = 0,
     max_due: u64 = 0,
     cooldown: u64 = 0,
@@ -55,6 +56,7 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
     if w.take_overflow(mut overflows) > 0 {
         log("Watch overflow. Rescanning and scheduling a fresh run.")
         let _ = w.rescan()
+        state.probe_pin = true
         cache = new_filter_cache()
         names = Set.new()
         let _ = scan_cached(mut cache, mut names, root, "", user, options)
@@ -70,6 +72,7 @@ priv fn collect(mut w: watch.Watch, mut state: Schedule, mut lock: str, mut cach
         if path.len() <= root_prefix.len() || !path.starts_with(root_prefix) { continue }
         let rel = path[root_prefix.len()..path.len()].clone()
         if !affected_cached(mut cache, mut names, root, rel, user, options, event.kind) { continue }
+        if rel == "package.blood" || rel == "workspace.blood" { state.probe_pin = true }
         if rel == "package.lock" {
             let latest = lock_text()
             if latest == lock { continue }

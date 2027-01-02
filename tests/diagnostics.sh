@@ -6,7 +6,7 @@ echo 'Package { name: "demo", entry: "demo.main" }' >package.blood
 echo 'namespace demo
 pub fn main() {}' >main.blood
 "$cli" doctor --no-color >"$log" 2>&1
-grep -q '文件监听已连接' "$log"
+grep -q 'watcher attached' "$log"
 if grep -q $'\033' "$log"; then exit 1; fi
 python3 - "$cli" <<'PYTEST'
 import os, pty, select, subprocess, sys
@@ -30,7 +30,23 @@ if BLOOD_CC="$tmp/missing" "$cli" doctor >"$log" 2>&1; then exit 1; fi
 grep -q 'BLOOD_CC' "$log"
 echo 'Package { name: "demo", toolchain: "0.0.1" }' >package.blood
 if (unset BLOOD_TOOLCHAIN; BLOOD_TOOLCHAIN_AUTO=0 "$cli" doctor) >"$log" 2>&1; then exit 1; fi
-grep -q 'BLOOD_TOOLCHAIN' "$log"
+grep -Fq '[Toolchain conflict]' "$log"
+grep -Fq 'BLOOD_TOOLCHAIN=0.0.1' "$log"
+if grep -Fq 'blood rewrite' "$log"; then exit 1; fi
+BLOOD_TOOLCHAIN=local "$cli" doctor >"$log" 2>&1
+grep -q 'watcher attached' "$log"
+: >"$log"
+unset BLOOD_TOOLCHAIN
+start --check
+until_ok grep -q 'Toolchain conflict' "$log"
+if grep -Eq '^check [0-9]|blood rewrite' "$log"; then exit 1; fi
+echo 'Package { name: "demo" }' >package.blood
+until_ok grep -q 'Passed in' "$log"
+: >"$log"
+echo 'Package { name: "demo", toolchain: "0.0.1" }' >package.blood
+until_ok grep -q 'Toolchain conflict' "$log"
+finish
+echo 'PASS: pin refusal, explicit override and manifest recovery'
 echo 'Package { name: "demo", entry: "demo.main" }' >package.blood
 echo 'bad = true' >.reblood.toml
 if "$cli" doctor >"$log" 2>&1; then exit 1; fi
@@ -42,20 +58,21 @@ args = ["ignored"]
 timeout = "1ms"' >.reblood.toml
 : >"$log"
 start --check --timeout 0ms
-until_ok grep -q '检查通过' "$log"
+until_ok grep -q 'Passed in' "$log"
 echo 'invalid source' >demo_tests.blood
-until_ok grep -q '检查失败' "$log"
+until_ok grep -q 'Failed after' "$log"
 echo 'namespace demo' >demo_tests.blood
-recovered() { [[ $(grep -c '检查通过' "$log") -ge 2 ]]; }
+recovered() { [[ $(grep -c 'Passed in' "$log") -ge 2 ]]; }
 until_ok recovered
 finish
-if grep -Eq '^(started|build|test) [0-9]|超时' "$log"; then exit 1; fi
+if grep -Eq '^(started|build|test) [0-9]|Timeout' "$log"; then exit 1; fi
 echo 'PASS: check mode recovers on test edits and ignores app settings'
 
 # A controlled build stalls only after a previous application is running.
 cat >"$tmp/bin/blood" <<'TOOL'
 #!/bin/bash
 set -eu
+if [[ ${!#} == --help ]]; then exit 0; fi
 if [[ -f stall ]]; then
     echo "$$" >blocked
     exec sleep 60
@@ -78,7 +95,7 @@ until_ok grep -q '^started ' "$log"
 old=$(awk '/^started /{print $2;exit}' "$log")
 touch stall
 echo '// edit' >>main.blood
-until_ok grep -q '超时' "$log"
+until_ok grep -q 'Timeout' "$log"
 until_ok grep -q 'Previous application is still running' "$log"
 gone "$(cat blocked)"
 kill -0 "$old"
@@ -93,7 +110,7 @@ echo 'PASS: timeout stops only the job, preserves the app and accepts a later fi
 : >"$log"
 touch loop
 start --check --delay 10ms
-until_ok grep -q '连续自动重载' "$log"
+until_ok grep -q 'Possible reload loop' "$log"
 count=$(grep -c '^check ' "$log")
 sleep .3
 [[ $(grep -c '^check ' "$log") == "$count" ]]
